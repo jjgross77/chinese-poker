@@ -42,7 +42,7 @@ button.call{border-color:var(--gold);color:var(--gold)}
 #s1{grid-area:w}#s2{grid-area:e}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .nm{font-weight:700;font-size:16px}
-.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.tag[data-lv]{cursor:help}.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
 .badge{font-size:12px;font-weight:700;background:var(--gold);color:#2a1503;border-radius:20px;padding:1px 8px}
 .badge.out{background:var(--ink);color:var(--felt2)}
 .meta{color:var(--mute);font-size:13px}.meta b{color:var(--ink);font:700 15px 'Roboto Slab',serif}
@@ -353,6 +353,11 @@ function after(ev,snap){
   if(ev.ev==='end'){render();timer=setTimeout(showEnd,Math.max(1800,delay()*2));return;}
   render();schedule();}
 
+const LVDESC={easy:'Easy: plays its lowest cards that work and rarely thinks ahead. Good for learning the rules.',
+  medium:'Medium: plays like Sharp most of the time, but makes a simpler move about 1 time in 5 and calls a little more cautiously.',
+  sharp:'Sharp: plans its whole hand, keeps controls for when they matter, tracks the 2s and point cards, and bombs or blocks to stop others going out.',
+  expert:'Expert: thinks like Sharp, then tests its options against many guessed deals and switches when another play is clearly better. Takes about a second per move.'};
+document.addEventListener('click',e=>{const t=e.target.closest('.tag[data-lv]');if(t)toast(LVDESC[t.dataset.lv]);});
 function selCards(){return G.hands[0].filter(c=>sel.has(c.id));}
 function render(){
   if(!G)return;
@@ -370,7 +375,7 @@ function render(){
     const low=G.phase==='play'&&!G.out[p]&&h.length>0&&h.length<=5;G.lowSeen=G.lowSeen||{};
     const firstLow=low&&!G.lowSeen[p];if(firstLow){G.lowSeen[p]=true;toast(G.names[p]+' is down to '+h.length+' card'+(h.length>1?'s':'')+'!');}
     $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'');
-    $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
+    $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag" tabindex="0" data-lv="'+(LVDESC[G.levels[p]]?G.levels[p]:'sharp')+'" title="'+LVDESC[LVDESC[G.levels[p]]?G.levels[p]:'sharp']+'">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
       '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
       (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b>'+G.captured[p]+'</b> pts won</div>'+wonRow(p)+
       '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
