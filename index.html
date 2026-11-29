@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chinese Poker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Roboto+Slab:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a family card night, warm and a little competitive
+   IDEA a felt card table with a wooden rail, real playing cards on it
+   PICTURE the table itself: two opponents across, the current trick in the middle, your fanned hand
+   COLOUR crimson felt, dark walnut rail, ivory cards, gold for points and turn
+   TYPE Roboto Slab for card indices and scores + Rubik for everything else
+   LAYOUT seats top-left/top-right, trick centre, hand along the bottom; log column on wide screens; phone stacks seats in one row */
+:root{color-scheme:dark;--felt:#7c1d26;--felt2:#5c1219;--rail:#2c0b0e;--ink:#f7efe1;--mute:rgba(247,239,225,.72);--gold:#f3c34f;--card:#fbf7ee;--cink:#1c1a1f;--cred:#c4122f;--line:rgba(247,239,225,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--rail);color:var(--ink);font:15px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);cursor:pointer;font-weight:500}
+button:hover:not(:disabled){background:rgba(0,0,0,.4)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+button.go{background:var(--gold);color:#2a1503;border-color:var(--gold);font-weight:700}
+button.go:hover:not(:disabled){background:#ffd46a}
+button.call{border-color:var(--gold);color:var(--gold)}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr)}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px max(16px,2vw);background:var(--rail);border-bottom:1px solid #000}
+.top h1{font:800 20px/1.05 'Roboto Slab',serif;margin:0;letter-spacing:-.01em}
+.scores{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.sc{display:grid;grid-template-columns:auto auto;gap:0 8px;align-items:baseline;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.05);min-width:96px}
+.sc b{font:800 18px 'Roboto Slab',serif;font-variant-numeric:tabular-nums;text-align:right}
+.sc i{grid-column:1/-1;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;font-style:normal}
+.sc i s{display:block;height:100%;background:var(--gold)}
+.sc.lead{background:rgba(243,195,79,.14)}
+.menu{display:flex;gap:6px}
+.menu button{min-height:38px;padding:0 12px}
+.hno{color:var(--mute);font-size:13px;white-space:nowrap}
+.table{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w c e" "w c e" "y y y";gap:10px;padding:14px max(16px,2vw) 10px;
+  background:radial-gradient(ellipse at 50% 38%,var(--felt) 0%,var(--felt2) 78%);box-shadow:inset 0 0 0 10px #3f1015,inset 0 0 60px rgba(0,0,0,.45);overflow:hidden}
+.seat{border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.16);border:1px solid transparent;align-self:start;display:grid;gap:6px}
+.seat.turn,.you.turn{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px rgba(243,195,79,.25)}
+#s1{grid-area:w}#s2{grid-area:e}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.nm{font-weight:700;font-size:16px}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.badge{font-size:12px;font-weight:700;background:var(--gold);color:#2a1503;border-radius:20px;padding:1px 8px}
+.badge.out{background:var(--ink);color:var(--felt2)}
+.meta{color:var(--mute);font-size:13px}.meta b{color:var(--ink);font:700 15px 'Roboto Slab',serif}
+.backs{position:relative;height:52px}
+.back{position:absolute;top:0;width:36px;height:52px;border-radius:5px;background:repeating-linear-gradient(45deg,#1d3b6e 0 4px,#244a86 4px 8px);border:2px solid var(--card);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.act{min-height:46px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pass{font-weight:700;color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:4px 10px}
+.think{color:var(--gold);font-size:13px}
+.think::after{content:'';animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.center{grid-area:c;display:grid;place-items:center;align-content:center;gap:10px;text-align:center;min-height:150px}
+.ctitle{font-size:16px;font-weight:500}
+.ctitle small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.chip{display:inline-block;font:700 14px 'Roboto Slab',serif;color:#2a1503;background:var(--gold);border-radius:20px;padding:2px 12px}
+.pile{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:100%}
+@keyframes land{from{transform:translateY(-18px) scale(1.06);opacity:0}to{transform:none;opacity:1}}
+.you{grid-area:y;border-radius:14px;padding:8px 12px 10px;background:rgba(0,0,0,.2);border:1px solid transparent;display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px}
+.status{grid-column:1/-1;font-size:15px;min-height:22px}
+.status.bad{color:#ffc2b8}.status.ok{color:#d8f5c0}
+.status.warn{color:#fff;font-weight:500}.status.warn b.nl{background:#f7efe1;color:#4a0f15;border-radius:6px;padding:1px 8px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.tools button{min-height:40px;padding:0 12px;font-size:14px;font-weight:400;background:transparent}
+.acts{justify-content:flex-end;gap:10px}
+.acts button{min-height:50px;padding:0 24px;font-size:17px;font-weight:700;border-radius:12px;border-width:2px}
+.acts button.go{min-width:120px;box-shadow:0 3px 0 #a27412}
+.acts button.go:disabled{box-shadow:none}
+button.passb{background:#f7efe1;color:#3a0c12;border-color:#f7efe1;min-width:104px;box-shadow:0 3px 0 #b8ab95}
+button.passb:hover:not(:disabled){background:#fff}
+button.passb:disabled{box-shadow:none}
+button.passb.must{animation:must 1.1s ease-in-out infinite}
+@keyframes must{0%,100%{box-shadow:0 3px 0 #b8ab95,0 0 0 0 rgba(247,239,225,.75)}50%{box-shadow:0 3px 0 #b8ab95,0 0 0 9px rgba(247,239,225,0)}}
+button.danger{color:#fff;border-color:#1b0606;background:repeating-linear-gradient(135deg,#d92b1a 0 10px,#c0200f 10px 20px);box-shadow:0 3px 0 #5a0b05;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+button.danger:hover:not(:disabled){background:repeating-linear-gradient(135deg,#ef3a27 0 10px,#d32a17 10px 20px)}
+button.danger small{font-size:12px;font-weight:500;opacity:.85}
+button.danger.called{background:#1b0606;border-color:#ff5a3c;color:#ff8f7a;opacity:1;box-shadow:none}
+button.danger:disabled:not(.called){opacity:.3;box-shadow:none}
+.hand.nolegal .card{filter:brightness(.78) saturate(.7)}
+.heval{font-size:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.heval b{color:var(--gold);font:700 15px 'Roboto Slab',serif}
+.heval details,.hintline details,.arrnote details{color:var(--mute);font-size:13px}.heval summary,.hintline summary,.arrnote summary{cursor:pointer;color:var(--mute)}
+.heval details:not([open]),.hintline details:not([open]),.arrnote details:not([open]){display:inline-block;margin-left:10px}.heval details[open],.hintline details[open],.arrnote details[open]{margin-top:2px}
+.heval .rec{font-weight:500}.heval .rec.y{color:#d8f5c0}.heval .rec.n{color:#ffc2b8}
+.arrnote{font-size:13px;color:var(--mute);background:rgba(0,0,0,.18);border-radius:8px;padding:5px 10px}.arrnote b{color:var(--ink);font-weight:500}
+.arrnote .x{min-height:0;height:22px;padding:0 6px;font-size:12px;border:0;background:transparent;color:var(--mute)}
+.hintline{font-size:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.hintline b{color:var(--gold);font-weight:700}.hintline .chk{color:var(--mute)}.hintline .ok{color:#d8f5c0}.hintline .alt{color:#ffe3a3}
+.hintline .use{min-height:0;height:24px;padding:0 8px;font-size:12px;margin-left:6px}
+.hintcall{display:inline-block;margin-left:8px;color:var(--mute)}.hintcall .rec{font-weight:500}
+.rec.y{color:#d8f5c0}.rec.n{color:#ffc2b8}.rec.c{color:#ffe3a3}
+.hrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.hrow>span{display:inline-flex;align-items:center;gap:6px}
+.sbar{display:inline-block;width:90px;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.sbar i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.lbl{color:var(--mute);font-size:13px}.est{color:var(--mute);font-style:italic}
+.balt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.balt button{min-height:32px;padding:0 10px;font-size:13px;border:1.5px dashed #ff9a52;color:#ffc08f;background:transparent;border-radius:16px}
+.act.pop>*{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.ord{font-size:12px;color:var(--mute)}.ord b{color:var(--gold);font-weight:500}
+.seat.nexts{border-color:rgba(243,195,79,.45);border-style:dashed}
+.seat.low{border-color:#ff7a5c;background:rgba(80,10,6,.35)}
+.seat.low.turn{border-color:var(--gold)}
+.midchip{display:inline-block;font:500 13px Rubik,sans-serif;color:#2a1503;background:rgba(243,195,79,.85);border-radius:10px;padding:0 8px}
+.lowchip{display:inline-block;font:700 14px Rubik,sans-serif;color:#2a0602;background:#ff8a6b;border-radius:12px;padding:1px 10px}
+.seat.lowflash{animation:lowf 1.6s ease-out}
+@keyframes lowf{0%,30%,60%{box-shadow:0 0 0 4px #ff7a5c,0 0 30px rgba(255,122,92,.6)}15%,45%,100%{box-shadow:0 0 0 0 rgba(255,122,92,0)}}
+.toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;z-index:1100;background:#ff8a6b;color:#2a0602;font:700 16px Rubik,sans-serif;padding:10px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:opacity .25s,transform .25s;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.seat.jp{box-shadow:0 0 0 2px rgba(247,239,225,.55),0 0 26px rgba(247,239,225,.25);transition:box-shadow .2s}
+.hand{position:relative;isolation:isolate;height:110px;margin-top:16px;user-select:none;-webkit-user-select:none}
+.card{position:relative;width:var(--cw,60px);height:calc(var(--cw,60px)*1.4);border-radius:7px;background:var(--card);color:var(--cink);border:1px solid #cfc6b6;box-shadow:0 2px 4px rgba(0,0,0,.35);flex:none}
+.card.red{color:var(--cred)}
+.card.s0{color:#141318}.card.s1{color:#cf1430}.card.s2{color:#0f7d3a}.card.s3{color:#1a56d6}
+.two .card.s2{color:#141318}.two .card.s3{color:#cf1430}
+.card{background:linear-gradient(#fffdf8,#f6f0e3)}
+.card.bomb{border-color:#ff7a2f;box-shadow:inset 0 0 0 2px #ff7a2f,0 2px 4px rgba(0,0,0,.35)}
+button.blabel{z-index:300;position:absolute;min-height:0;height:20px;cursor:pointer;border:0;font:700 12px/20px Rubik,sans-serif;color:#2a1000;background:#ff9a52;border-radius:9px;padding:0 8px;white-space:nowrap}
+button.blabel:hover:not(:disabled){background:#ffb27a}
+.card .ix{position:absolute;left:3px;top:3px;font:800 calc(var(--cw,60px)*.34)/1 'Roboto Slab',serif;text-align:center;letter-spacing:-.07em}
+.card .ix span{display:block;font:400 calc(var(--cw,60px)*.32)/1.05 system-ui,sans-serif;letter-spacing:0}
+.card .pip{position:absolute;right:4px;bottom:3px;font-size:calc(var(--cw,60px)*.56);line-height:1}
+.card .pv{position:absolute;right:3px;top:3px;font:700 10px/16px Rubik,sans-serif;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--gold);color:#2a1503;text-align:center}
+.hand .card{position:absolute;cursor:pointer;transition:transform .12s,left .2s,top .2s}
+.hand .card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4)}
+.hand .card:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.mini{--cw:34px}.mini .pv{display:none}.mini .ix span{font-size:10px}
+.med{--cw:50px}
+.table{grid-column:1;grid-row:2}
+.center{overflow:auto;align-content:start;padding-top:4px}
+.trick{display:grid;place-items:center;gap:8px;min-height:120px;align-content:center}
+.prev{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;opacity:.85}
+.prev .won{padding-left:0}.prev .won .card{margin-left:3px}.prev .won.ov{padding-left:18px}.prev .won.ov .card{margin-left:-18px}
+.pg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.won{display:flex;padding-left:12px}
+.won .card{margin-left:-12px}
+.won.ov{padding-left:18px}.won.ov .card{margin-left:-18px}
+.pile.ov{flex-wrap:nowrap;padding-left:24px}.pile.ov .card{margin-left:-24px}
+.tiny{--cw:26px}.tiny .pv,.tiny .pip{display:none}.tiny .ix{left:3px;top:2px}.tiny .ix span{font-size:9px}
+.mywon{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mywon:empty{display:none}
+.hint{font-size:13px;color:var(--mute)}
+.track{width:100%;max-width:540px;background:rgba(0,0,0,.18);border-radius:12px;padding:8px 10px}
+.th,.tl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.th b{color:var(--gold);font:700 15px 'Roboto Slab',serif}
+.tg{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin:6px 0}
+.tc{display:grid;gap:2px;text-align:center}
+.tc b{font:700 13px 'Roboto Slab',serif}
+.tc.pt b{color:var(--gold)}
+.tc i,.tl i{display:block;height:15px;border-radius:3px;border:1px solid rgba(247,239,225,.14);font:700 11px/13px system-ui,sans-serif;font-style:normal}
+.tl i{display:inline-block;width:18px;vertical-align:middle;margin-right:4px;text-align:center}
+.tc i.p,.tl i.p{background:var(--card);color:var(--cink);border-color:var(--card)}
+
+.tc i.m,.tl i.m{border:1.5px dashed var(--gold)}
+.hand .card{touch-action:none}
+.gline{position:absolute;height:18px;cursor:pointer;border-radius:4px}
+.gline::before{content:'';position:absolute;left:0;right:0;top:0;height:8px;border:3px solid rgba(247,239,225,.38);border-top:0;border-radius:0 0 5px 5px}
+.gline.up{z-index:150}
+.gline.up::before{top:auto;bottom:2px;border:3px solid rgba(247,239,225,.38);border-bottom:0;border-radius:5px 5px 0 0}
+.gline:hover::before,.gline:focus-visible::before{border-color:var(--gold)}
+.gline:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.hand .card.drag{transition:none;box-shadow:0 10px 20px rgba(0,0,0,.5);cursor:grabbing}
+button.sm{padding:0 12px;font-weight:400}
+.log{grid-column:2;grid-row:2;background:#1f0709;border-left:1px solid #000;overflow:auto;padding:10px 12px;font-size:13px}
+.log h2{font-size:14px;margin:0 0 6px;font-weight:700}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.log li{color:var(--mute)}.log li b{color:var(--ink);font-weight:500}.log li.w{color:var(--gold)}
+.log li.sep{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.logbtn{display:none}
+.modal{position:fixed;inset:0;background:rgba(10,2,3,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.modal.open{display:flex}
+.box{background:#f8f2e6;color:#1c1a1f;border-radius:16px;max-width:640px;width:100%;max-height:calc(100% - 20px);overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.box h2{font:800 26px/1.1 'Roboto Slab',serif;margin:0 0 10px;letter-spacing:-.01em}
+.box h3{font-size:16px;margin:18px 0 4px}
+.box p,.box li{font-size:15px}.box ul{padding-left:20px;margin:6px 0}
+.box button{background:#fff;color:#1c1a1f;border-color:#cdbfa8}
+.box button.go{background:#7c1d26;color:#fff;border-color:#7c1d26}
+.box .row{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.box table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.box th,.box td{padding:7px 6px;border-bottom:1px solid #e2d6c2;text-align:right;white-space:nowrap}
+.box th:first-child,.box td:first-child{text-align:left}
+.box th{font-weight:500;color:#6b5f52}
+.box td.tot{font:800 16px 'Roboto Slab',serif}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+.stats div{background:#efe5d3;border-radius:10px;padding:8px 10px;font-size:13px;color:#5a4f45}
+.stats b{display:block;font:800 22px 'Roboto Slab',serif;color:#1c1a1f}
+.recap{margin:4px 0 6px;padding-left:18px}.recap li{margin:2px 0}
+.box .note{color:#5a4f45;font-size:14px}
+.tw{overflow-x:auto}
+.form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;align-items:center}
+.form label{font-weight:500}
+.form select,.form input[type=text]{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;color:#1c1a1f}
+.form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
+@media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
+@media(max-width:640px){
+  .top{gap:6px 10px;padding:6px 12px}.top h1{font-size:16px;width:100%}.sc{min-width:0;padding:3px 8px}.sc b{font-size:15px}
+  .table{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w e" "c c" "y y";gap:8px;padding:10px 12px 8px;box-shadow:inset 0 0 0 6px #3f1015}
+  .seat{padding:8px}.backs{height:40px}.back{width:28px;height:40px}.act{min-height:38px}.mini{--cw:28px}.med{--cw:40px}
+  .btns button{padding:0 11px}.status{font-size:14px}
+  .bar{grid-template-columns:1fr}.acts{justify-content:stretch}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:48px}.tools button{min-height:36px}}
+@media(max-width:640px){
+  body{overflow:auto}html,body{height:auto}#app{height:auto;min-height:100svh}
+  .table{grid-template-rows:auto auto auto;overflow:visible;box-shadow:none}
+  .center{overflow:visible}.trick{min-height:90px}
+  .you{position:sticky;bottom:0;z-index:5;background:#4a0f15;margin:0 -12px -8px;border-radius:14px 14px 0 0;padding:8px 12px 10px}
+  .hint{display:none}.btns button{min-height:40px;padding:0 10px}.won.ov .card{margin-left:-15px}}
+@media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
+</style></head><body>
+<div id="app">
+  <header class="top">
+    <h1>Chinese Poker</h1>
+    <div class="scores" id="scores"></div>
+    <span class="hno" id="hno"></span>
+    <div class="menu"><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button><button id="bNew">New game</button></div>
+  </header>
+  <main class="table">
+    <section class="seat" id="s1"></section>
+    <section class="center" id="center"></section>
+    <section class="seat" id="s2"></section>
+    <section class="you" id="s0">
+      <div class="bar">
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="btns tools">
+          <button id="bHint">Hint</button>
+          <button id="bArrange" class="sm" title="Arrange your hand into plays (Expert compares several groupings)">Arrange</button>
+          <button id="bGroup" class="sm" title="Move the selected cards together at the right end">Group</button>
+          <button id="bSort" class="sm" title="Sort your hand by rank">Sort</button>
+          <button id="bRegroup" class="sm" hidden title="Put broken-up bombs back together">Regroup bombs</button>
+          <button id="bClear" class="sm">Clear</button>
+        </div>
+        <div class="btns acts">
+          <button id="bCall" class="danger" title="Bet 50 points that you go out first">Call it <small>±50</small></button>
+          <button id="bPass" class="passb">Pass</button>
+          <button id="bPlay" class="go">Play</button>
+        </div>
+      </div>
+      <div class="hintline" id="hintline" hidden></div>
+      <div class="heval" id="heval" hidden></div>
+      <div class="arrnote" id="arrnote" hidden></div>
+      <div class="balt" id="balt" hidden></div>
+      <div class="mywon" id="mywon"></div>
+      <div class="hand" id="hand"></div>
+      <div class="hint">Tap cards to select; double-tap selects every card of that rank. Drag to rearrange, select some and press Group, or press Arrange to sort your hand into a plan. Tap a group's bracket, or a bomb's label, to select the whole play. Bombs sit apart on the left: tap the ✕ on a bomb's label, or drag one of its cards into your hand, to break it up.</div>
+    </section>
+  </main>
+  <aside class="log" id="log"><h2>Play log</h2><ol id="logl"></ol></aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="assertive"></div>
+<div class="modal" id="mRec"><div class="box" id="recBox"></div></div>
+<div class="modal" id="mEnd"><div class="box" id="endBox"></div></div>
+<div class="modal" id="mCall"><div class="box">
+  <h2>Call it?</h2><p>You bet that you'll go out first this hand: <b id="cwin">+50</b> if you do, <b id="close">−50</b> if you don't. You can only call before you have played or passed this hand.</p>
+  <div class="row"><button id="cNo">Not yet</button><button id="cYes" class="go">Call it</button></div></div></div>
+<div class="modal" id="mSet"><div class="box">
+  <h2>Settings</h2>
+  <div class="form">
+    <label for="oTarget">Play to</label><select id="oTarget"><option value="1000">1000 points</option><option value="500">500 points (short game)</option></select>
+    <label for="oN1">Left player</label><input type="text" id="oN1" maxlength="12">
+    <label for="oL1">Left plays</label><select id="oL1"><option value="expert">Expert (thinks ahead)</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
+    <label for="oN2">Right player</label><input type="text" id="oN2" maxlength="12">
+    <label for="oL2">Right plays</label><select id="oL2"><option value="expert">Expert (thinks ahead)</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
+    <label for="oMem">Bots remember</label><select id="oMem"><option value="human">Like a person</option><option value="perfect">Every card played</option></select>
+    <label for="oStake">Call it stake</label><select id="oStake"><option value="50">±50 (house rule)</option><option value="100">±100</option></select>
+    <label for="oSpeed">Bot speed</label><select id="oSpeed"><option value="1700">Relaxed</option><option value="1100">Normal (about a second)</option><option value="500">Fast</option></select>
+    <label for="oShow">Show bots' hands</label><input type="checkbox" id="oShow">
+    <label for="oFour">Four-colour suits</label><input type="checkbox" id="oFour">
+    <label for="oBombs">Set my bombs apart</label><input type="checkbox" id="oBombs">
+    <label for="oPrac">Practice mode: show hand strength</label><input type="checkbox" id="oPrac">
+  </div>
+  <p class="note">The target and the call stake apply from the next deal; everything else applies now.</p>
+  <div class="row"><button id="sDone" class="go">Done</button></div></div></div>
+<div class="modal" id="mRules"><div class="box">
+  <h2>How it plays</h2>
+  <p class="note">Our family's version of Chinese Poker (a cousin of Big Two).</p>
+  <p>Three players, one full deck plus the spades and hearts of a second deck: 78 cards, 26 each. Whoever holds the 3♦ leads the first hand of the game, with any hand. After that, whoever went out first leads the next hand. Each player in turn plays a higher hand of the same type or passes; when everyone else passes in a row, the last player to play wins the trick, takes its points, and leads next. You may play again after passing if the trick comes back around.</p>
+  <h3>Hands, low to high within each type</h3>
+  <ul><li>Single, pair, three of a kind</li><li>Consecutive pairs (2+), consecutive triples (2+)</li><li>Full house; consecutive full houses (triples consecutive, pairs any)</li><li>Straight, 5+ cards, only beaten by a straight of the same length</li><li><b>Bombs</b>, playable on anything: four or more of a kind, and straight flushes of 5+. More cards wins; at equal size, N-of-a-kind beats an N-card straight flush.</li></ul>
+  <p>Ranks run 3 up to A, then 2 highest. Suits never matter. 2s can't be in straights or any other run.</p>
+  <h3>Points and scoring</h3>
+  <p>Kings and 10s are 10 points, 5s are 5 (150 in the deck). When two players are out, the last player hands everything they hold, in hand and in won tricks, to whoever went out first. Call it: before you first play or pass, bet 50 (or 100, in Settings) that you'll go out first. First to the target wins.</p>
+  <h3>When to call it</h3>
+  <p>Count your <b>loose low cards</b>: singles or pairs of 10 or lower that don't fit into a straight, run or full house. In simulation, called hands went out first:</p>
+  <ul><li>Leading the hand, no loose low cards: about 2 in 3. Call.</li><li>No loose low cards, not leading: about 56%. Call if the hand splits into 6 or fewer plays.</li><li>Leading with one loose low card: about 55%. A small edge.</li><li>Anything with two or more loose low cards: about 30%. Don't.</li></ul>
+  <p>You need better than 50% to profit, and opponents push back once you call. Good calls come up roughly once every 14 hands.</p>
+  <h3>What the Expert bot does differently</h3>
+  <p>Expert plays out a couple of hundred guesses of the hidden cards before each move. Sharp now agrees with it on most decisions; where they still differ, Expert:</p>
+  <ul><li>Leads fewer cards at a time (often a single) and saves runs, straights and full houses for later, when smaller hands struggle to answer them.</li>
+  <li>When it beats a play, more often uses the lowest card that works, and keeps points and 2s out of tricks it might lose.</li>
+  <li>Treats bombs as situational: sometimes it bombs where Sharp would pass, sometimes the reverse. There's no simple rule.</li></ul>
+  <p class="note">These are tendencies, not rules: turning them into fixed rules didn't make the Sharp bots stronger. What matters is reading each situation.</p>
+  <h3>House rules and fine print</h3>
+  <ul id="assume"></ul>
+  <div class="row"><button id="rDone" class="go">Back to the table</button></div></div></div>
+
+<script>
+// ===== ENGINE: Big Two family variant =====
+const RN=['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
+const SUIT=['♠','♥','♣','♦'];
+const RED=[false,true,false,true];
+const ptsR=r=>(r===7||r===10)?10:(r===2?5:0);
+const ptsOf=cs=>cs.reduce((a,c)=>a+ptsR(c.r),0);
+const is3D=c=>c.r===0&&c.s===3;
+let RNG=Math.random;
+
+function makeDeck(){const d=[];let id=0;
+  for(let s=0;s<4;s++)for(let r=0;r<13;r++)d.push({id:id++,r,s});
+  for(const s of [0,1])for(let r=0;r<13;r++)d.push({id:id++,r,s});
+  return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const sortCards=cs=>cs.sort((a,b)=>a.r-b.r||a.s-b.s||a.id-b.id);
+function countsOf(cs){const c=Array(13).fill(0);for(const x of cs)c[x.r]++;return c;}
+
+// ---- classification ----
+function classify(cards){
+  const n=cards.length;if(!n)return null;
+  const cnt=countsOf(cards),ranks=[];for(let r=0;r<13;r++)if(cnt[r])ranks.push(r);
+  const mk=(type,top,x)=>Object.assign({type,top,size:n,bomb:type==='bomb'||type==='sflush'},x||{});
+  if(ranks.length===1)return mk(n===1?'single':n===2?'pair':n===3?'triple':'bomb',ranks[0]);
+  const hi=ranks[ranks.length-1];
+  const consec=hi<=11&&ranks.every((r,i)=>!i||r===ranks[i-1]+1);
+  const all=k=>ranks.every(r=>cnt[r]===k);
+  if(consec&&all(1)&&n>=5){const flush=cards.every(c=>c.s===cards[0].s);return mk(flush?'sflush':'straight',hi,flush?{suit:cards[0].s}:{});}
+  if(consec&&all(2))return mk('pairs',hi);
+  if(consec&&all(3))return mk('triples',hi);
+  if(n===5&&ranks.length===2){const t=ranks.find(r=>cnt[r]===3);if(t!==undefined)return mk('fullhouse',t);}
+  if(n%5===0&&n>=10){const k=n/5;
+    for(let s=11-k+1;s>=0;s--){let ok=true;for(let i=0;i<k;i++)if(cnt[s+i]<3){ok=false;break;}
+      if(!ok)continue;const rem=cnt.slice();for(let i=0;i<k;i++)rem[s+i]-=3;
+      if(rem.every(x=>x%2===0))return mk('fullhouses',s+k-1,{k});}}
+  return null;}
+
+function beats(a,b){
+  if(!b)return true;
+  if(a.bomb){if(!b.bomb)return true;
+    if(a.size!==b.size)return a.size>b.size;
+    const ka=a.type==='bomb'?2:1,kb=b.type==='bomb'?2:1;
+    if(ka!==kb)return ka>kb;return a.top>b.top;}
+  if(b.bomb)return false;
+  return a.type===b.type&&a.size===b.size&&a.top>b.top;}
+
+const NAMES={single:'Single',pair:'Pair',triple:'Three of a kind',pairs:'Consecutive pairs',triples:'Consecutive triples',
+  fullhouse:'Full house',fullhouses:'Consecutive full houses',straight:'Straight',bomb:'Bomb',sflush:'Straight flush bomb'};
+function describe(c){
+  const R=RN[c.top];
+  switch(c.type){
+    case 'single':return R;
+    case 'pair':return 'Pair of '+R+'s';
+    case 'triple':return 'Three '+R+'s';
+    case 'bomb':return 'Bomb: '+['','','','','four','five','six'][c.size]+' '+R+'s';
+    case 'pairs':return (c.size/2)+' consecutive pairs to '+R;
+    case 'triples':return (c.size/3)+' consecutive triples to '+R;
+    case 'fullhouse':return 'Full house, '+R+'s';
+    case 'fullhouses':return c.k+' full houses to '+R+'s';
+    case 'straight':return c.size+'-card straight to '+R;
+    case 'sflush':return c.size+'-card straight flush to '+R+SUIT[c.suit];}
+  return '';}
+function typeReq(c){ // what kind of hand beats c, for status text
+  if(c.bomb)return 'a bigger bomb';
+  const t={single:'a higher single',pair:'a higher pair',triple:'a higher three of a kind',fullhouse:'a higher full house',
+    pairs:'higher '+(c.size/2)+' consecutive pairs',triples:'higher '+(c.size/3)+' consecutive triples',
+    fullhouses:'higher '+c.k+' consecutive full houses',straight:'a higher '+c.size+'-card straight'}[c.type];
+  return t+' (or a bomb)';}
+
+// ---- generation of plays from a hand ----
+function byRank(hand){const b=Array.from({length:13},()=>[]);for(const c of hand)b[c.r].push(c);return b;}
+function sfRuns(hand){ // maximal straight-flush runs per suit: [{s,lo,hi}]
+  const out=[];for(let s=0;s<4;s++){const has=Array(12).fill(false);for(const c of hand)if(c.s===s&&c.r<12)has[c.r]=true;
+    let r=0;while(r<12){if(!has[r]){r++;continue;}let e=r;while(e+1<12&&has[e+1])e++;if(e-r+1>=5)out.push({s,lo:r,hi:e});r=e+1;}}
+  return out;}
+function sfCards(hand,s,lo,hi){const out=[];for(let r=lo;r<=hi;r++)out.push(hand.find(c=>c.s===s&&c.r===r));return out;}
+// pick cards: needs = array of [rank,m]; avoid = Set of ids preferred not to use; force3D
+function pick(hand,needs,avoid,force3D){
+  const b=byRank(hand),out=[];
+  for(const [r,m] of needs){
+    const list=b[r].slice().sort((x,y)=>(force3D&&is3D(y)?1:0)-(force3D&&is3D(x)?1:0)||((avoid&&avoid.has(x.id))?1:0)-((avoid&&avoid.has(y.id))?1:0));
+    if(list.length<m)return null;out.push(...list.slice(0,m));}
+  return out;}
+
+// all plays in hand that beat `top` (top null => not used)
+function genBeats(hand,top,avoid){
+  const c=countsOf(hand),res=[],add=cs=>{if(!cs)return;const cb=classify(cs);if(cb&&beats(cb,top))res.push({cards:cs,combo:cb});};
+  if(!top.bomb){
+    const t=top.type,n=top.size;
+    if(t==='single'||t==='pair'||t==='triple'){const m=n;for(let r=top.top+1;r<13;r++)if(c[r]>=m)add(pick(hand,[[r,m]],avoid));}
+    if(t==='pairs'||t==='triples'||t==='straight'){const m=t==='pairs'?2:t==='triples'?3:1,L=n/m;
+      for(let s=0;s+L-1<=11;s++){const hi=s+L-1;if(hi<=top.top)continue;let ok=true;for(let r=s;r<=hi;r++)if(c[r]<m){ok=false;break;}
+        if(ok){const nd=[];for(let r=s;r<=hi;r++)nd.push([r,m]);add(pick(hand,nd,avoid));}}}
+    if(t==='fullhouse'){for(let tr=top.top+1;tr<13;tr++)if(c[tr]>=3)for(let p=0;p<13;p++)if(p!==tr&&c[p]>=2)add(pick(hand,[[tr,3],[p,2]],avoid));}
+    if(t==='fullhouses'){const k=top.k;
+      for(let s=0;s+k-1<=11;s++){const hi=s+k-1;if(hi<=top.top)continue;let ok=true;for(let r=s;r<=hi;r++)if(c[r]<3){ok=false;break;}
+        if(!ok)continue;const rem=c.slice();for(let r=s;r<=hi;r++)rem[r]-=3;
+        const nd=[];for(let r=s;r<=hi;r++)nd.push([r,3]);
+        // choose k pairs: prefer ranks with exactly 2 left, low first, then others
+        const order=[];for(let r=0;r<13;r++)if(rem[r]>=2)order.push(r);
+        order.sort((a,b)=>((rem[a]===2||rem[a]===4)?0:1)-((rem[b]===2||rem[b]===4)?0:1)||a-b);
+        let need=k;const extra={};for(const r of order){while(need&&rem[r]>=2){rem[r]-=2;extra[r]=(extra[r]||0)+2;need--;}if(!need)break;}
+        if(need)continue;
+        const nd2=nd.map(([r,m])=>[r,m+(extra[r]||0)]);for(const r in extra)if(!nd2.find(x=>x[0]===+r))nd2.push([+r,extra[r]]);
+        add(pick(hand,nd2,avoid));}}
+  }
+  for(let r=0;r<13;r++)for(let m=4;m<=c[r];m++)add(pick(hand,[[r,m]],avoid));
+  for(const run of sfRuns(hand))for(let lo=run.lo;lo<=run.hi-4;lo++)for(let hi=lo+4;hi<=run.hi;hi++)add(sfCards(hand,run.s,lo,hi));
+  return res;}
+
+// ---- planning: split a hand into combos, minimising cost ----
+function unitCost(type,top){
+  if(type==='bomb'||type==='sflush')return W.bomb;
+  if(type==='single'&&top===12)return TUNE.two1;
+  if(type==='pair')return (1-W.sgl*top/12)*TUNE.pairMul;
+  if(type==='single'||type==='pair')return 1-W.sgl*top/12;
+  if(type==='triple'||type==='fullhouse')return W.trB-W.trS*top/12;
+  return W.seqB-W.seqS*top/11;}
+// Every hand-set number the Sharp bots use, in one place (so they can be tuned by self-play).
+// Tuned by self-play (vs. Sharp and mixed Sharp/Easy tables).
+const W={sgl:0.7,trB:0.741,trS:0.6,seqB:0.575,seqS:0.513,bomb:-0.658,
+  tempo:0.3,ptw:0.05,spend2:0.217,urg:0.35,urgLast:0.393,bombPen:0.5,bombPenS:0.12,endB:2.116,playMin:0.132,
+  lSize:0.063,lPts:0.022,lBoss:0.6,lEq:1.6,lSingle:1.051,lOver:0.068,lUnder:-0.067,thr:0.72};
+let MEMO=new Map();
+function dfs(c){
+  let r=0;while(r<13&&!c[r])r++;
+  if(r===13)return {cost:0,list:[]};
+  const key=c.join('');const hit=MEMO.get(key);if(hit)return hit;
+  let best=null;
+  const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
+    const tot=unitCost(combo.type,combo.top)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
+  const m0=c[r];
+  tryC({type:m0===1?'single':m0===2?'pair':m0===3?'triple':'bomb',top:r,lo:r,m:m0},[r],m0);
+  if(TUNE.split2&&r===12&&m0>=2&&m0<=3)tryC({type:'single',top:r,lo:r,m:1},[r],1); // keep a 2 as a lone control
+  if(r<=11)for(const [m,minL,type] of [[1,5,'straight'],[2,2,'pairs'],[3,2,'triples']]){
+    if(c[r]<m)continue;let L=0;while(r+L<=11&&c[r+L]>=m)L++;
+    for(let len=minL;len<=L;len++){const rs=[];for(let i=0;i<len;i++)rs.push(r+i);tryC({type,top:r+len-1,lo:r,m},rs,m);}}
+  if(MEMO.size>400000)MEMO.clear();
+  MEMO.set(key,best);return best;}
+function finalize(list){
+  list=list.map(x=>Object.assign({},x));
+  const pairs=list.filter(x=>x.type==='pair'&&x.top<=9).sort((a,b)=>a.top-b.top);
+  const used=new Set(),out=[];
+  const trips=list.filter(x=>x.type==='triple').sort((a,b)=>a.top-b.top);
+  if(!TUNE.noFH)for(const t of trips){const p=pairs.find(q=>!used.has(q));if(p){used.add(p);t.type='fullhouse';t.pair=p.top;}}
+  if(TUNE.fhBreak&&!TUNE.noFH){const bare=trips.filter(t=>t.type==='triple');
+    for(const run of list.filter(x=>x.type==='pairs'&&x.top<=9&&!used.has(x))){const L=run.top-run.lo+1;if(L>3||bare.length<L)continue;
+      used.add(run);for(let r=run.lo;r<=run.top;r++){const t=bare.shift();t.type='fullhouse';t.pair=r;}}}
+  for(const t of list.filter(x=>x.type==='triples')){const k=t.top-t.lo+1;const avail=pairs.filter(q=>!used.has(q));
+    if(avail.length>=k){t.type='fullhouses';t.pairsR=avail.slice(0,k).map(q=>{used.add(q);return q.top;});}}
+  for(const x of list)if(!used.has(x))out.push(x);
+  out.cost=out.reduce((a,x)=>a+unitCost(x.type,x.top),0);return out;}
+function needsOf(p){
+  if(p.type==='sflush')return null;
+  if(p.type==='single'||p.type==='pair'||p.type==='triple'||p.type==='bomb')return [[p.top,p.m]];
+  if(p.type==='fullhouse')return [[p.top,3],[p.pair,2]];
+  const nd=[];for(let r=p.lo;r<=p.top;r++)nd.push([r,p.m]);
+  if(p.type==='fullhouses')for(const r of p.pairsR){const e=nd.find(x=>x[0]===r);if(e)e[1]+=2;else nd.push([r,2]);}
+  return nd;}
+function makePlan(hand){
+  let best=finalize(dfs(countsOf(hand)).list);best.sf=null;
+  for(const run of sfRuns(hand)){
+    const cards=sfCards(hand,run.s,run.lo,run.hi),ids=new Set(cards.map(c=>c.id));
+    const rest=hand.filter(c=>!ids.has(c.id));const pl=finalize(dfs(countsOf(rest)).list);
+    const cost=pl.cost+unitCost('sflush');
+    if(cost<best.cost-0.3){pl.push({type:'sflush',top:run.hi,lo:run.lo,s:run.s,cards});pl.cost=cost;pl.sf=ids;best=pl;}}
+  return best;}
+const planCost=h=>h.length?makePlan(h).cost:-5;
+// A player committed to a grouping: the units still intact, plus a fresh plan for any loose cards.
+function fixedPlan(G,p){const F=G.fix&&G.fix[p];if(!F)return null;let pool=G.hands[p].slice();const out=[];
+  for(const u of F){if(u.type==='sflush'){if(u.cards.every(c=>pool.some(x=>x.id===c.id))){out.push(u);const ids=new Set(u.cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}continue;}
+    const cs=pick(pool,needsOf(u));if(cs){out.push(u);const ids=new Set(cs.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}}
+  if(pool.length)out.push(...finalize(dfs(countsOf(pool)).list));out.sf=null;return out;}
+const playSig=cs=>{const c=classify(cs);return (c&&c.type==='sflush'?'f'+c.suit:'')+cs.map(x=>x.r).sort((a,b)=>a-b).join(',');};
+function planToPlays(hand,plan,force3D){
+  // turn the plan into actual cards; each card can only be used once (straight flushes claim theirs first)
+  const avoid=plan.sf||new Set(),out=[];let pool=hand.slice();
+  const order=plan.map((p,i)=>i).sort((a,b)=>(plan[a].type==='sflush'?0:1)-(plan[b].type==='sflush'?0:1));
+  for(const i of order){const p=plan[i];
+    const cards=p.type==='sflush'?p.cards:pick(pool,needsOf(p),avoid,force3D);
+    if(!cards)continue;const ids=new Set(cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));
+    const cb=classify(cards);if(cb)out.push({i,cards,combo:cb,unit:p});}
+  return out.sort((a,b)=>a.i-b.i);}
+
+// ---- knowledge for bots ----
+// What a bot remembers. 'perfect' tracks every card; 'human' (the default) always tracks 2s and point cards (5, 10, K),
+// remembers aces, queens and jacks only some of the time, forgets other played cards once their trick is cleared,
+// and only knows an opponent's card count once it is down to 5 or fewer (the house rule).
+const recall=(p,c)=>{if(c.r===12||ptsR(c.r))return true;if(c.r===11||c.r===9||c.r===8)return ((c.id*31+p*17)%100)<50;return false;};
+function remembers(G,p,c){return G.memory==='perfect'||recall(p,c)||(G.trick.cards||[]).some(x=>x.id===c.id);}
+function unseenFor(G,p){const mine=new Set(G.hands[p].map(c=>c.id));return G.deck.filter(c=>!mine.has(c.id)&&!(G.playedIds[c.id]&&remembers(G,p,c)));}
+function visCount(G,p,q){const n=G.hands[q].length;if(G.memory==='perfect'||n<=5)return n;
+  if(TUNE.fuzzy)return n<=10?8:15; // a person can tell roughly: a handful left (6-10) or lots
+  return 12;}
+function liveFrac(G,p){if(!TUNE.passBomb||!G.trick.top)return 1;let n=0,live=0;
+  for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;n++;const a=G.trick.acts[q];live+=(a&&a.pass)?TUNE.passBomb:1;}return n?live/n:1;}
+function threat(G,p,combo){ // estimate how likely combo holds, from the cards p can't see
+  const opp=[];for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])opp.push(visCount(G,p,q));
+  if(!opp.length)return {k:0,bomb:false,wp:1};
+  const maxOpp=Math.max(...opp);
+  const U=unseenFor(G,p),u=countsOf(U);let k=0;
+  // chance that one particular opponent holds at least n of the u unseen copies of a rank
+  const sizes=opp,UN=Math.max(1,U.length),oppIds=[];for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])oppIds.push(q);
+  // lowest play of this exact kind each opponent has passed on this hand: they probably can't beat anything above it
+  const floor=q=>{let f=99;if(TUNE.infer)for(const x of G.passLog||[])if(x.p===q&&x.type===combo.type&&x.size===combo.size)f=Math.min(f,x.top);return f;};
+  const holdP=(u,n,r)=>{let all=1;oppIds.forEach((qq,j)=>{const sz=sizes[j],q=Math.min(1,sz/UN);let pr=0;for(let k=n;k<=u;k++){let c=1;for(let i=0;i<k;i++)c=c*(u-i)/(i+1);pr+=c*Math.pow(q,k)*Math.pow(1-q,u-k);}
+    if(r!==undefined&&r>floor(qq))pr*=TUNE.infer;all*=1-pr;});return 1-all;};
+  if(TUNE.hyper&&!combo.bomb&&combo.size<=maxOpp&&['single','pair','triple','fullhouse'].includes(combo.type)){
+    const U2=unseenFor(G,p),u=countsOf(U2),n=combo.type==='fullhouse'?3:combo.size;let hold=1;
+    for(let r=combo.top+1;r<13;r++)if(u[r]>=n)hold*=1-0.85*holdP(u[r],n,r)*(combo.type==='fullhouse'?0.9:1);
+    let bomb=false;if(maxOpp>=4){for(let r=0;r<13;r++)if(u[r]>=4&&holdP(u[r],4)>0.15){bomb=true;break;}}
+    return {k:0,bomb,wp:hold*(1-(bomb?0.1:0)*liveFrac(G,p))};}
+  if(!combo.bomb&&combo.size<=maxOpp){
+    const t=combo.type,n=combo.size;
+    if(t==='single'||t==='pair'||t==='triple'){for(let r=combo.top+1;r<13;r++)if(u[r]>=n)k+= u[r]>=n+1?1:0.7;}
+    else if(t==='pairs'||t==='triples'||t==='straight'){const m=t==='pairs'?2:t==='triples'?3:1,L=n/m;
+      for(let hi=combo.top+1;hi<=11;hi++){const s=hi-L+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<m){ok=false;break;}if(ok)k+=0.6;}}
+    else if(t==='fullhouse'){for(let tr=combo.top+1;tr<13;tr++)if(u[tr]>=3)k+=0.6;}
+    else if(t==='fullhouses'){for(let hi=combo.top+1;hi<=11;hi++){const s=hi-combo.k+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<3)ok=false;if(ok)k+=0.5;}}}
+  if(TUNE.infer&&k>0&&oppIds.every(q=>floor(q)<=combo.top))k*=0.4;
+  let bomb=false;
+  if(maxOpp>=4){for(let r=0;r<13;r++)if(u[r]>=4&&beats({type:'bomb',top:r,size:u[r],bomb:true},combo)){bomb=true;break;}
+    if(!bomb)for(const run of sfRuns(U))if(beats({type:'sflush',top:run.hi,size:run.hi-run.lo+1,bomb:true},combo)){bomb=true;break;}}
+  const m0=bomb?(combo.bomb?0.75:0.88):1;const wp=Math.pow(W.thr,k)*(1-(1-m0)*liveFrac(G,p));
+  return {k,bomb,wp};}
+
+// ---- hand evaluation (same as the practice panel): controls vs low plays, calibrated against the bots ----
+const HE={"R":{"fullhouse 3-7":[0.202,0.162],"6-card straight low":[0.475,0.568],"7+-card straight high":[0.728,0.701],"single 8-J":[0.149,0.067],"5-card straight low":[0.404,0.432],"single Q-A":[0.446,0.23],"2 consec pairs low (to 7)":[0.296,0.28],"fullhouse Q-A":[0.599,0.413],"fullhouse 2":[0.858,0.789],"bomb":[0.964,0.842],"7+-card straight low":[0.573,0.5],"5-card straight high":[0.678,0.658],"triple Q-A":[0.748,0.615],"2 consec triples":[0.745,0.747],"single 3-7":[0.031,0.018],"fullhouse 8-J":[0.356,0.262],"triple 3-7":[0.323,0.203],"3 consec pairs low (to 7)":[0.482,0.475],"2 consec pairs mid":[0.589,0.395],"2 consec pairs high (Q+)":[0.757,0.717],"6-card straight high":[0.719,0.678],"pair 2":[0.932,0.88],"consec full houses":[0.743,0.476],"pair Q-A":[0.614,0.387],"pair 8-J":[0.36,0.209],"single 2":[0.949,0.895],"pair 3-7":[0.127,0.055],"4 consec pairs low (to 7)":[0.715,0.5],"8 consec pairs high (Q+)":[0.5,0.5],"3 consec pairs mid":[0.683,0.534],"4 consec triples":[0.5,0.5],"3 consec pairs high (Q+)":[0.765,0.682],"triple 8-J":[0.632,0.397],"triple 2":[0.807,0.934],"4 consec pairs mid":[0.775,0.5],"3 consec triples":[0.815,0.5],"5 consec pairs low (to 7)":[0.762,0.5],"6 consec pairs mid":[0.5,0.5],"5 consec pairs high (Q+)":[0.5,0.5],"7 consec pairs mid":[0.5,0.5],"5 consec pairs mid":[0.5,0.5],"7 consec pairs high (Q+)":[0.5,0.5],"11 consec pairs high (Q+)":[0.5,0.5],"4 consec pairs high (Q+)":[0.72,0.644],"5 consec triples":[0.5,0.5],"6 consec pairs high (Q+)":[0.5,0.5],"8 consec pairs mid":[0.5,0.5],"7 consec triples":[0.5,0.5]},"Q":[-4.75,-2.83,-2.58,-2.42,-2.12,-1.82,-1.75,-1.68,-1.62,-1.58,-1.53,-1.46,-1.42,-1.32,-1.22,-1,-0.93,-0.87,-0.82,-0.79,-0.76,-0.74,-0.71,-0.68,-0.65,-0.62,-0.6,-0.58,-0.56,-0.53,-0.48,-0.44,-0.42,-0.36,-0.28,-0.16,-0.08,0,0.04,0.06,0.1,0.11,0.14,0.18,0.2,0.22,0.24,0.25,0.27,0.29,0.31,0.34,0.36,0.38,0.4,0.42,0.45,0.49,0.54,0.58,0.65,0.76,0.86,0.92,0.96,1,1.04,1.06,1.09,1.11,1.14,1.16,1.19,1.21,1.24,1.25,1.28,1.3,1.34,1.38,1.42,1.45,1.54,1.67,1.8,1.88,1.93,1.99,2.04,2.07,2.11,2.14,2.2,2.26,2.34,2.57,2.82,2.94,3.07,3.36,4.92],"fit":[-1.0,0.468]};
+function heKind(x){const t=x.type,L=x.top-(x.lo??x.top)+1,band=r=>r<=4?'3-7':r<=8?'8-J':r<=11?'Q-A':'2';
+  if(t==='bomb'||t==='sflush')return 'bomb';
+  if(t==='single'||t==='pair'||t==='triple'||t==='fullhouse')return t+' '+band(x.top);
+  if(t==='pairs')return L+' consec pairs '+(x.top<=4?'low (to 7)':x.top<=8?'mid':'high (Q+)');
+  if(t==='triples')return L+' consec triples';if(t==='fullhouses')return 'consec full houses';
+  return (L>=7?'7+':L)+'-card straight '+(x.top<=7?'low':'high');}
+function heScore(pl,leading){let ctl=0,low=0;for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6)ctl+=rt[1];if(rt[0]<0.4)low++;}return {ctl,low,sc:ctl-low+(leading?0.8:0)};}
+const heCallP=sc=>1/(1+Math.exp(-(HE.fit[0]+HE.fit[1]*sc))); // chance of going out first if you call (fitted on hands that called)
+
+
+// Richer calling model (fitted on ~9,000 called hands): controls, low plays, leading, bombs, 2s, aces, loose low cards, plays
+const CALLW=[-0.0523,0.3286,-0.1838,0.5894,-0.0936,0.0634,0.0539,-0.1731,0.043,-0.0816,-0.1589];
+function callFeatures(hand,leading){const pl=makePlan(hand),sc=heScore(pl,leading),c=countsOf(hand);
+  const bombs=pl.filter(x=>x.type==='bomb'||x.type==='sflush').length,nonbomb=pl.length-bombs;
+  return [1,sc.ctl,sc.low,leading?1:0,bombs,c[12],c[11],pl.filter(x=>x.type==='single'&&x.top<=7).length,pl.filter(x=>x.type==='pair'&&x.top<=7).length,nonbomb,Math.max(0,nonbomb-bombs-1)];}
+function callChance(hand,leading){const x=callFeatures(hand,leading);return 1/(1+Math.exp(-x.reduce((a,v,i)=>a+v*CALLW[i],0)));}
+// Playout estimate for one specific hand: call it, play the hand out k times against random opponents (Sharp bots everywhere).
+function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  const S={n:0,first:0};S.step=k=>{for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+    let o=0;const H=cloneG(base);H.hands=base.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+    if(!H.called[p])doCall(H,p);let guard=0;while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call&&q!==p)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+    S.n++;if(H.result&&H.result.first===p)S.first++;}};return S;}
+
+// ---- bot decisions ----
+function minOppCards(G,p){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));return m;}
+function botLead(G,p,level){
+  const hand=G.hands[p];const force=G.firstLead&&G.need3D;
+  if(level!=='easy'&&denyWin(G,p)&&hand.length>1){ // lead a lone low card and keep the rest
+    const lo=hand.slice().sort((a,b)=>a.r-b.r)[0];return [lo];}
+  const whole=classify(hand);if(whole&&!(force&&!hand.some(is3D)))return hand.slice();
+  const plan=fixedPlan(G,p)||makePlan(hand);let plays=planToPlays(hand,plan,force);
+  if(force){plays=plays.filter(x=>x.cards.some(is3D));if(!plays.length)return [hand.find(is3D)];}
+  if(level==='easy'){plays.sort((a,b)=>(a.combo.bomb-b.combo.bomb)||a.combo.top-b.combo.top||b.cards.length-a.cards.length);
+    return (RNG()<0.8?plays[0]:plays[Math.floor(RNG()*Math.min(3,plays.length))]).cards;}
+  for(const x of plays)x.th=threat(G,p,x.combo);
+  const minO=minOppCards(G,p);
+  const boss=plays.filter(x=>x.th.wp>0.97),weak=plays.filter(x=>x.th.wp<=0.97&&!x.combo.bomb);
+  if(!force&&boss.length&&weak.length<=1&&plays.length>1){
+    boss.sort((a,b)=>a.combo.bomb-b.combo.bomb||b.cards.length-a.cards.length);return boss[0].cards;}
+  let best=null,bs=1e9;
+  for(const x of plays){const c=x.combo;
+    let s=c.top/12-W.lSize*(c.size-1)+ptsOf(x.cards)*W.lPts;
+    if(x.th.wp>0.97)s+=W.lBoss;if(c.bomb)s+=3;
+    if(c.size===minO)s+=W.lEq*(1-x.th.wp); // someone could go out over it
+    if(minO<=2&&c.type==='single'&&x.th.wp<0.9)s+=W.lSingle*(1-c.top/12);
+    // shape: an opponent with k cards can't answer a lead bigger than k (except with a bomb, which needs 4+ cards)
+    for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const k=visCount(G,p,q);if(k>5)continue;
+      if(c.size>k&&(k<4||c.bomb))s-=W.lOver;else if(c.size<k)s+=W.lUnder*(1-x.th.wp);
+      if(TUNE.seat&&c.size===k)s+=(q===nextActive(G,p)?1:-0.4)*TUNE.seat*W.lEq*(1-x.th.wp);}
+    if(s<bs){bs=s;best=x;}}
+  return best.cards;}
+// game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
+const TUNE={fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+function ctx(G,p){
+  const outN=G.out.filter(Boolean).length,duel=outN===1&&!G.out[p];
+  const stake=G.captured[p]+ptsOf(G.hands[p]); // what I hand over if I finish last
+  let RM=TUNE.race+stake/TUNE.pile,PW=1;
+  if(duel){RM=1+stake/TUNE.duelDiv;PW=TUNE.duelPts;}
+  const tg=G.target||1000;let rival=-1;
+  for(let q=0;q<G.n;q++)if(q!==p&&G.scores[q]>=tg-TUNE.threat&&G.scores[q]>G.scores[p]&&(rival<0||G.scores[q]>G.scores[rival]))rival=q;
+  return {RM,PW,duel,rival};}
+// End of a game: in the two-player finish, if my going out second hands the game to the player who went out first
+// (their haul = the last player's pile), but finishing last myself would not, stay back so the game goes on.
+function denyWin(G,p){if(!TUNE.deny||G.out[p]||G.outOrder.length!==1)return false;
+  const L=G.outOrder[0],q=[0,1,2].find(x=>x!==p&&x!==L&&!G.out[x]);if(q===undefined)return false;
+  const tg=G.target||1000,cw=G.callWin??50,cl=G.callLose??50;
+  const callAdj=x=>G.called[x]?(x===L?cw:-cl):0;
+  const pile=x=>G.captured[x]+ptsOf(G.hands[x]);
+  const final=(lastP)=>{const s=G.scores.slice();for(let x=0;x<3;x++)s[x]+=callAdj(x);
+    s[L]+=G.captured[L]+pile(lastP);const sec=lastP===p?q:p;s[sec]+=G.captured[sec];return s;};
+  const wins=(s,x)=>s[x]>=tg&&s[x]===Math.max(...s);
+  const ifMe2nd=final(q),ifMeLast=final(p);
+  if(wins(ifMe2nd,p))return false;              // going out second wins it for me: go
+  if(wins(ifMe2nd,L)&&!wins(ifMeLast,L)&&!(ifMeLast.some(x=>x>=tg)))return true;
+  if(!TUNE.balance)return false;
+  // otherwise compare my chance of winning the game after each outcome (scores relative to how much they can still swing)
+  const eq=s=>{if(s.some(x=>x>=tg)){const m=Math.max(...s);return s[p]===m&&s[p]>=tg?1:0;}
+    const left=Math.max(1,(tg-Math.max(...s))/50),T=45*Math.sqrt(left);const ex=s.map(x=>Math.exp(x/T));return ex[p]/ex.reduce((a,b)=>a+b,0);};
+  return eq(ifMeLast)>eq(ifMe2nd)+TUNE.balance;}
+function botFollow(G,p,level){
+  if(level!=='easy'&&denyWin(G,p))return null; // let the other player go out second
+  const hand=G.hands[p],top=G.trick.top;
+  const avoid=(makePlan(hand).sf)||new Set();
+  let cands=genBeats(hand,top,avoid);
+  const fp=fixedPlan(G,p);if(fp){const ok=new Set(planToPlays(hand,fp,false).map(x=>playSig(x.cards)));cands=cands.filter(x=>ok.has(playSig(x.cards)));}
+  if(!cands.length)return null;
+  const go=cands.find(x=>x.cards.length===hand.length);
+  if(go&&TUNE.waitBomb&&go.combo.bomb&&level!=='easy'){
+    // Only a bomb left: we can go out whenever we like, so wait for points unless someone could go out first.
+    let danger=false;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q]&&visCount(G,p,q)<=TUNE.waitDanger)danger=true;
+    const t=G.trick,active=G.out.filter(x=>!x).length,need=G.out[t.last]?active:active-1;
+    const lastChance=t.passes>=need-1; // if we pass now, the trick ends
+    if(danger)return go.cards;
+    if(lastChance&&t.points>=TUNE.waitMin)return go.cards;
+    return null;}
+  if(go)return go.cards;
+  const table=G.trick.points;
+  if(level==='easy'){const nb=cands.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top);
+    if(nb.length&&RNG()<0.75)return nb[0].cards;
+    if(!nb.length&&table>=30)return cands[0].cards;return null;}
+  const base=planCost(hand),minO=minOppCards(G,p),C=ctx(G,p);
+  // if whoever played last has gone out and we lead next once everyone passes, winning the trick buys no tempo
+  const freeLead=G.out[G.trick.last]&&nextActive(G,G.trick.last)===p;
+  const lastCards=G.out[G.trick.last]?0:visCount(G,p,G.trick.last);
+  let best=null,bv=W.playMin;
+  const seen=new Set();
+  for(const x of cands){
+    const key=x.cards.map(c=>c.id).sort().join(',');if(seen.has(key))continue;seen.add(key);
+    const rest=hand.filter(c=>!x.cards.includes(c));
+    const rp=makePlan(rest);const progress=base-rp.cost;
+    const th=threat(G,p,x.combo),wp=th.wp,cp=ptsOf(x.cards);
+    let v=progress*C.RM+wp*((table+cp)*W.ptw*C.PW+W.tempo*C.RM)-(1-wp)*cp*W.ptw*C.PW;
+    if(x.combo.top>=11&&!x.combo.bomb&&hand.length>8&&table<10)v-=W.spend2;
+    if(TUNE.twoCost&&!x.combo.bomb&&hand.length>8&&table<15)v-=TUNE.twoCost*x.cards.filter(c=>c.r===12).length; // 2s are future controls
+    if(minO<=3)v+=wp*(4-minO)*W.urg*C.RM;
+    if(TUNE.seat){const nx=nextActive(G,p);if(nx!==G.trick.last){const k=visCount(G,p,nx);if(k<=3)v+=TUNE.seat*wp*(4-k)*W.urg*C.RM;}}
+    if(lastCards&&lastCards<=3)v+=W.urgLast*(4-lastCards)*wp*C.RM;
+    if(x.combo.bomb&&rest.length>6&&!C.duel&&!(TUNE.bombUrg&&minO<=TUNE.bombUrg))v-=W.bombPen+W.bombPenS*x.combo.size;
+    if(TUNE.bombRun&&x.combo.bomb){ // run-out: enough bombs left to retake control before each remaining play
+      const nb=rp.filter(u=>u.type==='bomb'||u.type==='sflush').length,other=rp.length-nb;if(other>=1&&other<=nb+1)v+=TUNE.bombRun*wp;}
+    if(TUNE.duelBomb&&x.combo.bomb&&C.duel&&rest.length>3)v-=TUNE.duelBomb*(W.bombPen+W.bombPenS*x.combo.size); // still a lost control in the finish
+    if(TUNE.freeLead&&freeLead)v-=W.tempo*C.RM*wp; // passing already hands us the lead
+    if(C.rival>=0&&G.trick.last===C.rival)v+=TUNE.block*wp;
+    if(rp.length===1&&wp>0.9)v+=W.endB;
+    if(G.called.some((c,q)=>c&&q!==p&&!G.out[q]))v+=0.15*wp;
+    if(TUNE.callerBlock&&G.called[G.trick.last]&&G.trick.last!==p&&!G.out[G.trick.last])v+=TUNE.callerBlock*wp; // stop a caller winning the lead
+    if(TUNE.debug)console.log('   cand',x.cards.map(c=>RN[c.r]).join(''),'v',v.toFixed(3),'progress',progress.toFixed(3),'wp',wp.toFixed(2),'restCost',rp.cost.toFixed(2),'base',base.toFixed(2));
+    if(v>bv){bv=v;best=x;}}
+  return best?best.cards:null;}
+function botCall(G,p,level){
+  if(level==='easy')return false;
+  const pl=makePlan(G.hands[p]);
+  // loose low cards: singles/pairs of 10 or lower that don't fit a run or full house. The best single predictor.
+  const loose=pl.filter(x=>(x.type==='single'||x.type==='pair')&&x.top<=7).length;
+  const leading=G.turn===p&&G.firstLead;
+  // leading first (holding the 3♦ before any play) is worth about a third of a play
+  const lead=G.turn===p&&G.firstLead?0.3:0;
+  let thr=G.callThreshold;const tg=G.target||1000,others=G.scores.filter((s,q)=>q!==p),top=Math.max(...others);
+  if(top>=tg-250&&G.scores[p]<top-150)thr+=TUNE.callBehind;   // far behind late: gamble
+  if(G.scores[p]>=tg-250&&G.scores[p]>top)thr-=TUNE.callAhead; // ahead late: protect the lead
+  if(TUNE.evalCall){
+    const p0=TUNE.callModel===2?callChance(G.hands[p],leading):heCallP(heScore(pl,leading).sc);const cw=G.callWin??50,cl=G.callLose??50;let need=cl/(cw+cl)+(TUNE.callP-0.5)+(level==='medium'?0.05:0); // break-even follows the stakes
+    if(top>=tg-250&&G.scores[p]<top-150)need-=0.08;   // far behind late: gamble
+    if(G.scores[p]>=tg-250&&G.scores[p]>top)need+=0.05; // ahead late: protect the lead
+    return p0>=need;}
+  if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
+  return pl.cost-lead<thr;}
+function botAct(G,p){const lv=G.levels[p];
+  const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
+  // Medium: thinks like Sharp most of the time, but sometimes just makes the simple, obvious play
+  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);return {call,cards:S.best()};}
+  const how=lv==='medium'?(RNG()<TUNE.medMix?'easy':'sharp'):lv;
+  const cards=G.trick.top?botFollow(G,p,how):botLead(G,p,how);
+  return {call,cards};}
+// ---- Expert: Monte Carlo search over guessed deals, Sharp bots play every seat in the playouts ----
+function cloneG(G){const t=G.trick;
+  return Object.assign({},G,{hands:G.hands.map(h=>h.slice()),playedIds:Object.assign({},G.playedIds),captured:G.captured.slice(),
+    capCards:G.capCards.map(x=>x.slice()),out:G.out.slice(),outOrder:G.outOrder.slice(),called:G.called.slice(),hasPlayed:G.hasPlayed.slice(),
+    hasPassed:(G.hasPassed||[]).slice(),scores:G.scores.slice(),log:[],passLog:(G.passLog||[]).slice(),history:[],memory:'perfect',
+    levels:G.levels.map(()=>'sharp'),trick:Object.assign({},t,{acts:t.acts.slice(),cards:t.cards.slice(),plays:(t.plays||[]).slice()})});}
+function expertCands(G,p){
+  const hand=G.hands[p],out=[],seen=new Set();
+  const add=cs=>{if(!cs)return;const k=cs.map(c=>c.r+'.'+(c.s)).sort().join(',');const k2=classify(cs);const sig=k2?k2.type+':'+cs.map(c=>c.r).sort((a,b)=>a-b).join(',')+(k2.type==='sflush'?':'+k2.suit:''):k;if(seen.has(sig))return;seen.add(sig);out.push(cs);};
+  const sharp=G.trick.top?botFollow(G,p,'sharp'):botLead(G,p,'sharp');
+  if(G.trick.top){add(sharp);const c=genBeats(hand,G.trick.top,makePlan(hand).sf||new Set());
+    const nb=c.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top),bb=c.filter(x=>x.combo.bomb).sort((a,b)=>a.combo.size-b.combo.size||a.combo.top-b.combo.top);
+    for(const x of nb.slice(0,10))add(x.cards);for(const x of bb.slice(0,4))add(x.cards);out.push(null);} // null = pass
+  else{add(sharp);const force=G.firstLead&&G.need3D;for(const x of planToPlays(hand,makePlan(hand),force))if(!force||x.cards.some(is3D))add(x.cards);
+    if(!force){const b=byRank(hand);for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r][0]]);}}
+  return {cands:out,sharp};}
+function expertSearch(G,p){
+  const {cands,sharp}=expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
+  const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
+  const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  S.step=k=>{if(cands.length<2)return;
+    for(let it=0;it<k;it++){ // one guessed deal, every candidate played out on it (same deal for all = fairer comparison)
+      const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+      let o=0;const guess=G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+      cands.forEach((cs,ci)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());
+        if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
+        while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+        const r=H.result?H.result.rows[p]:null,v=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);S.tot[ci]+=v;S.n[ci]++;S.last[ci]=v;});
+      if(si0>=0)cands.forEach((c,ci)=>{const d=S.last[ci]-S.last[si0];S.dsum[ci]+=d;S.dsq[ci]+=d*d;});
+      S.done++;}};
+  // uncertainty of (option minus Sharp's choice), from the paired results
+  S.se=i=>{const n=S.done;if(n<2||si0<0)return 99;const m=S.dsum[i]/n;return Math.sqrt(Math.max(0,S.dsq[i]/n-m*m)/n);};
+  S.sharpIdx=si0;
+  S.best=()=>{if(cands.length<2)return cands.length?cands[0]:null;let bi=0,bv=-1e9;cands.forEach((c,i)=>{const v=S.tot[i]/Math.max(1,S.n[i]);if(v>bv){bv=v;bi=i;}});
+    // near-ties go to Sharp's choice: playouts can't tell them apart, and Sharp's habits break ties sensibly
+    const si=si0;if(si>=0&&bv-S.tot[si]/Math.max(1,S.n[si])<Math.max(TUNE.xTie,TUNE.xSE*S.se(bi)))return cands[si];return cands[bi];};
+  return S;}
+// Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
+const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
+  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}]];
+function planVariants(hand){const out=[],seen=new Set();
+  for(const [name,t,w] of ARR_VARIANTS){const ot={},ow={};for(const k in t){ot[k]=TUNE[k];TUNE[k]=t[k];}for(const k in w){ow[k]=W[k];W[k]=w[k];}MEMO=new Map();
+    let pl;try{pl=makePlan(hand);}finally{Object.assign(TUNE,ot);Object.assign(W,ow);MEMO=new Map();}
+    const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
+    const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
+    out.push({name,plan:pl,plays});}
+  return out;}
+function arrangeSearch(G,p){const V=planVariants(G.hands[p]);G=cloneG(G);const S={V,tot:V.map(()=>0),n:V.map(()=>0),done:0};
+  const mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  S.step=k=>{if(V.length<2)return;for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+    let o=0;const guess=G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+    V.forEach((v,vi)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());H.fix={[p]:v.plan.slice()};let guard=0;
+      while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+      const r=H.result?H.result.rows[p]:null;S.tot[vi]+=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);S.n[vi]++;});S.done++;}};
+  S.ranked=()=>V.map((v,i)=>({name:v.name,plays:v.plays,avg:S.tot[i]/Math.max(1,S.n[i])})).sort((a,b)=>b.avg-a.avg);
+  return S;}
+function hintFor(G,p){return G.trick.top?botFollow(G,p,'sharp'):botLead(G,p,'sharp');}
+
+// ---- game state (plain JSON) ----
+function newGame(opts){
+  const G={n:3,names:opts.names||['You','Ruby','Jasper'],levels:opts.levels||['human','sharp','sharp'],
+    target:opts.target||1000,memory:opts.memory||'human',rule3D:opts.rule3D===true,callThreshold:opts.callThreshold??0.5,
+    scores:[0,0,0],handNo:0,history:[],phase:'idle'};
+  return G;}
+function dealHand(G){
+  MEMO=new Map();
+  G.deck=shuffle(makeDeck());G.hands=[];for(let i=0;i<G.n;i++)G.hands.push(sortCards(G.deck.slice(i*26,i*26+26)));
+  G.deck=sortCards(G.deck.slice());
+  G.playedIds={};G.captured=Array(G.n).fill(0);G.capCards=Array.from({length:G.n},()=>[]);G.out=Array(G.n).fill(false);G.outOrder=[];
+  G.passLog=[];G.called=Array(G.n).fill(false);G.hasPlayed=Array(G.n).fill(false);G.hasPassed=Array(G.n).fill(false);
+  G.handNo++;const d3=G.hands.findIndex(h=>h.some(is3D));
+  G.turn=(G.handNo>1&&G.nextLead!=null)?G.nextLead:d3;G.need3D=G.rule3D&&G.turn===d3&&!(G.handNo>1&&G.nextLead!=null);G.firstLead=true;
+  G.trick={top:null,last:-1,passes:0,points:0,acts:Array(G.n).fill(null),cards:[]};
+  G.log=[];G.phase='play';G.result=null;return G;}
+function nextActive(G,p){for(let i=1;i<=G.n;i++){const q=(p+i)%G.n;if(!G.out[q])return q;}return -1;}
+function legal(G,p,cards){
+  if(G.phase!=='play'||G.turn!==p)return {ok:false,why:'Not your turn'};
+  const cb=classify(cards);if(!cb)return {ok:false,why:'Not a valid hand'};
+  if(G.firstLead&&G.need3D&&!cards.some(is3D))return {ok:false,why:'First play must include the 3♦',combo:cb};
+  if(G.trick.top&&!beats(cb,G.trick.top))return {ok:false,why:'Needs '+typeReq(G.trick.top),combo:cb};
+  return {ok:true,combo:cb};}
+function doCall(G,p){if(G.hasPlayed[p]||(G.hasPassed&&G.hasPassed[p])||G.called[p]||G.phase!=='play')return false;G.called[p]=true;G.log.push({p,t:'call'});return true;}
+function doPlay(G,p,cards){
+  const L=legal(G,p,cards);if(!L.ok)throw new Error(L.why);
+  const ids=new Set(cards.map(c=>c.id));
+  G.hands[p]=G.hands[p].filter(c=>!ids.has(c.id));for(const c of cards)G.playedIds[c.id]=1;
+  G.firstLead=false;G.hasPlayed[p]=true;
+  const t=G.trick;t.top=L.combo;t.last=p;t.passes=0;t.points+=ptsOf(cards);t.acts[p]={cards:sortCards(cards.slice()),combo:L.combo};t.cards.push(...cards);t.plays=(t.plays||[]).concat([{p,cards:sortCards(cards.slice()),d:describe(L.combo)}]);
+  G.log.push({p,t:'play',cards:sortCards(cards.slice()),d:describe(L.combo)});
+  if(!G.hands[p].length){G.out[p]=true;G.outOrder.push(p);G.log.push({p,t:'out',place:G.outOrder.length});
+    if(G.out.filter(x=>!x).length<=1)return endHand(G);}
+  G.turn=nextActive(G,p);return {ev:'play'};}
+function doPass(G,p){
+  if(G.phase!=='play'||G.turn!==p||!G.trick.top)throw new Error('Cannot pass');
+  const t=G.trick;t.passes++;if(G.hasPassed)G.hasPassed[p]=true;
+  if(t.top&&!t.top.bomb)(G.passLog=G.passLog||[]).push({p,type:t.top.type,size:t.top.size,top:t.top.top});t.acts[p]={pass:true};G.log.push({p,t:'pass'});
+  const active=G.out.filter(x=>!x).length,need=G.out[t.last]?active:active-1;
+  if(t.passes>=need){const w=t.last;G.captured[w]+=t.points;G.capCards[w].push(...t.cards.filter(c=>ptsR(c.r)));
+    G.log.push({p:w,t:'win',pts:t.points});
+    const lead=G.out[w]?nextActive(G,w):w;
+    const done={ev:'trick',winner:w,pts:t.points};
+    G.trick={top:null,last:-1,passes:0,points:0,acts:Array(G.n).fill(null),cards:[]};G.turn=lead;return done;}
+  G.turn=nextActive(G,p);return {ev:'pass'};}
+function endHand(G){
+  const t=G.trick;G.captured[t.last]+=t.points;G.capCards[t.last].push(...t.cards.filter(c=>ptsR(c.r))); // the unfinished trick goes to whoever played last
+  const first=G.outOrder[0],last=G.out.findIndex(x=>!x);
+  const left=ptsOf(G.hands[last]);
+  const rows=[];for(let p=0;p<G.n;p++){
+    const r={p,captured:G.captured[p],place:G.outOrder.indexOf(p)+1||G.n,transfer:0,call:0};
+    if(p===first)r.transfer=G.captured[last]+left;if(p===last){r.transfer=-G.captured[last];r.left=left;}
+    if(G.called[p])r.call=p===first?(G.callWin??50):-(G.callLose??50);
+    r.total=r.captured+r.transfer+r.call;rows.push(r);}
+  for(const r of rows)G.scores[r.p]+=r.total;
+  G.result={rows,first,last};G.nextLead=first;G.history.push(rows.map(r=>r.total));
+  G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
+  G.log.push({t:'end'});return {ev:'end'};}
+
+if(typeof module!=='undefined')module.exports={denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+  newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
+  get MEMO(){return MEMO;}};
+
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ASSUME=['Point cards you win stay face up in front of you (shown under each seat), so everyone can track what is left.',
+ 'You don\u2019t reveal how many cards you hold until you are down to 5 or fewer. The table shows roughly how many others hold: more than 10, or 6 to 10.',
+ 'By default the bots remember cards like a person: always 2s and point cards, aces and face cards some of the time, other ranks not at all. They only know your card count once you are down to 5. Settings can give them perfect memory.',
+ 'Passing is not permanent: if someone else plays, the trick comes back to you and you can play.',
+ 'Runs only beat runs of the same length: two consecutive pairs can\u2019t be beaten by three.',
+ 'No 2s in any run, and A is high only (10-J-Q-K-A is the top straight).',
+ 'At equal size, N of a kind beats an N-card straight flush.',
+ 'A player who goes out still collects the trick if nobody beats their last play.',
+ 'When the second player goes out, the unfinished trick on the table goes to them.',
+ 'In consecutive full houses the pairs can be any ranks, even the same rank twice.',
+ 'You can\u2019t call it once you have passed.'];
+$('assume').innerHTML=ASSUME.map(a=>'<li>'+esc(a)+'</li>').join('');
+
+const DEF={target:1000,n1:'Ruby',n2:'Jasper',l1:'sharp',l2:'sharp',speed:1100,rule3D:false,show:false,four:true,bombs:true,memory:'human',practice:false,stake:50};
+let S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(localStorage.getItem('b2opts2')||'{}'));}catch(e){}
+S.speed={1300:1700,800:1100,350:500}[S.speed]||S.speed;
+if(S.n1==='Mom'&&S.n2==='Dad'){S.n1='Ruby';S.n2='Jasper';}
+if(!S.stakeV2){S.stake=50;S.stakeV2=true;} // the house rule changed to ±50
+const saveS=()=>{try{localStorage.setItem('b2opts2',JSON.stringify(S));}catch(e){}};
+let lastAct=null,G=null,sel=new Set(),timer=null,flash=null,drag=null,HL={cw:60,ch:84,step:40,per:26,rows:1,rowH:46,n:26};
+
+function cardHTML(c,cls){const red=RED[c.s],pv=ptsR(c.r);
+  return '<div class="card s'+c.s+(red?' red':'')+(cls?' '+cls:'')+'" data-id="'+c.id+'"><div class="ix">'+RN[c.r]+'<span>'+SUIT[c.s]+'</span></div><div class="pip">'+SUIT[c.s]+'</div>'+(pv?'<div class="pv">'+pv+'</div>':'')+'</div>';}
+const miniRow=(cs,cls)=>'<div class="pile">'+cs.map(c=>cardHTML(c,cls||'mini')).join('')+'</div>';
+const nm=p=>p===0?'You':G.names[p];
+
+function newMatch(){G=newGame({names:['You',S.n1,S.n2],levels:['human',S.l1,S.l2],target:+S.target,rule3D:false,memory:S.memory});deal();}
+function deal(){G.target=+S.target;G.callWin=G.callLose=+(S.stake||50);G.rule3D=false;dealHand(G);G.arrNote='';G.arrDet='';G.hintUI=null;G.arranged=false;G.order0=G.hands[0].map(c=>c.id);G.gaps=[];G.broken=[];G.ubombs=[];G.lowSeen={};G.eval0=handEval(G.hands[0],G.turn===0);sel.clear();flash=null;closeAll();render();schedule();}
+function delay(){return +S.speed;}
+function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0)timer=setTimeout(botStep,G.levels[G.turn]==='expert'?150:delay());}
+function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
+  if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
+    const G0=G,call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,'sharp');
+    const S=expertSearch(G,p),t0=performance.now(),budget=Math.max(700,delay()+300);
+    const go=()=>{if(G!==G0||G.turn!==p||G.phase!=='play')return;S.step(1);
+      if(S.done<TUNE.xDeals*2&&performance.now()-t0<budget){timer=setTimeout(go,0);return;}
+      finishBot(p,{call,cards:S.best()});};
+    go();return;}
+  finishBot(p,botAct(G,p));}
+function finishBot(p,a){
+  if(a.call)doCall(G,p);
+  const snap=JSON.parse(JSON.stringify(G.trick));
+  lastAct={p,kind:a.cards?'play':'pass',used:false};
+  const ev=a.cards?doPlay(G,p,a.cards):doPass(G,p);after(ev,snap);}
+function after(ev,snap){
+  if(ev.ev==='trick'){flash={w:ev.winner,pts:ev.pts,top:snap.top,acts:snap.acts,last:snap.last,plays:snap.plays};
+    render();timer=setTimeout(()=>{flash=null;render();schedule();},Math.max(900,delay()*1.4));return;}
+  if(ev.ev==='end'){render();timer=setTimeout(showEnd,900);return;}
+  render();schedule();}
+
+function selCards(){return G.hands[0].filter(c=>sel.has(c.id));}
+function render(){
+  if(!G)return;
+  const mx=Math.max(...G.scores);
+  $('scores').innerHTML=[0,1,2].map(p=>'<div class="sc'+(G.scores[p]===mx&&mx>0?' lead':'')+'"><span>'+esc(nm(p))+'</span><b>'+G.scores[p]+'</b><i><s style="width:'+Math.max(0,Math.min(100,G.scores[p]/G.target*100))+'%"></s></i></div>').join('');
+  $('hno').textContent='Hand '+G.handNo+' · to '+G.target;
+  const T=flash||G.trick;
+  const nxt=G.phase==='play'&&!flash?nextActive(G,G.turn):-1;
+  for(const p of [1,2]){
+    const h=G.hands[p],a=T.acts[p];let backs='';
+    if(S.show)backs=miniRow(h);else{const k=h.length>10?8:h.length>5?6:h.length,w=document.body.clientWidth<640?7:9;for(let i=0;i<k;i++)backs+='<div class="back" style="left:'+i*w+'px"></div>';backs='<div class="backs">'+backs+'</div>';}
+    const turn=G.phase==='play'&&!flash&&G.turn===p;
+    const place=G.outOrder.indexOf(p);
+    const fresh=lastAct&&!lastAct.used&&lastAct.p===p;
+    const low=G.phase==='play'&&!G.out[p]&&h.length>0&&h.length<=5;G.lowSeen=G.lowSeen||{};
+    const firstLow=low&&!G.lowSeen[p];if(firstLow){G.lowSeen[p]=true;toast(G.names[p]+' is down to '+h.length+' card'+(h.length>1?'s':'')+'!');}
+    $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'');
+    $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
+      '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
+      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b>'+G.captured[p]+'</b> pts won</div>'+wonRow(p)+
+      '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
+  // centre
+  let ch='';
+  if(flash){ch=earlier(flash.plays,1)+pileOpen(lastCards(flash.last))+(flash.top?lastCards(flash.last).map(c=>cardHTML(c,'med')).join(''):'')+'</div><div class="ctitle">'+esc(nm(flash.w))+(flash.w===0?' take':' takes')+' the trick <span class="chip">+'+flash.pts+'</span></div>';}
+  else if(G.phase!=='play'){ch='<div class="ctitle">Hand over</div>';}
+  else if(G.trick.top){const t=G.trick;ch=earlier(t.plays,1)+pileOpen(lastCards(t.last))+lastCards(t.last).map(c=>cardHTML(c,'med')).join('')+'</div><div class="ctitle">'+esc(describe(t.top))+'<small>played by '+esc(nm(t.last))+'</small></div>'+(t.points?'<span class="chip">'+t.points+' pts on the table</span>':'');}
+  else{ch='<div class="ctitle">'+(G.turn===0?'Your lead':esc(nm(G.turn))+' leads')+(G.firstLead&&G.need3D?'<small>The first play must include the 3♦</small>':G.firstLead&&G.handNo>1?'<small>'+(G.turn===0?'You':esc(nm(G.turn)))+' went out first last hand</small>':G.firstLead?'<small>'+(G.turn===0?'You hold':esc(nm(G.turn))+' holds')+' the 3♦</small>':'<small>Any hand type can start a trick</small>')+'</div>';}
+  $('center').innerHTML='<div class="trick">'+ch+'</div>';
+  if(lastAct&&!lastAct.used&&lastAct.kind==='play'&&!flash)flyIn(lastAct.p);
+  // you
+  const my=G.turn===0&&G.phase==='play'&&!flash;
+  $('s0').className='you'+(my?' turn':'');
+  // if your whole hand is one legal play, select it for you (once per turn)
+  if(my&&G.hands[0].length){const k=G.handNo+':'+G.log.length;if(G.autoK!==k){G.autoK=k;if(legal(G,0,G.hands[0]).ok){sel.clear();G.hands[0].forEach(c=>sel.add(c.id));}}}
+  const cs=selCards();let st='',cls='';
+  const canPlay=!(my&&G.trick.top)||genBeats(G.hands[0],G.trick.top).length>0;if(!canPlay)cls='warn';
+  if(G.phase!=='play')st='Hand over.';
+  else if(G.out[0])st='You are out '+(G.outOrder.indexOf(0)?'second':'first')+'. Watching the rest.';
+  else if(flash)st=esc(nm(flash.w))+(flash.w===0?' win':' wins')+' the trick.';
+  else if(!my)st=esc(nm(G.turn))+' to play.';
+  else if(!canPlay)st='<b class="nl">No legal play</b> Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.';
+  else if(!cs.length)st=G.trick.top?'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.':'Your lead. Play any hand.'+(G.firstLead&&G.need3D?' It must include the 3♦.':'');
+  else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb?' (a bomb!)':'')+(cs.length===G.hands[0].length?'. <b>Those are your last cards: play them to go out!</b>':'. Ready to play.');cls='ok';}else{st=esc(L.combo&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(L.why);cls='bad';}}
+  const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> cards · <b>'+G.captured[0]+'</b> pts won'+(G.called[0]?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st · leads next hand</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
+  $('mywon').innerHTML=G.capCards[0].length?'<span class="meta">Your points</span>'+wonRow(0):'';
+  const ma=T.acts[0];
+  $('status').className='status '+cls;$('status').innerHTML=st+mine+(ma&&!my?(ma.pass?' <span class="pass">You passed</span>':''):'');
+  $('bPlay').disabled=!(my&&cs.length&&legal(G,0,cs).ok);
+  $('bPass').disabled=!(my&&G.trick.top);$('bPass').classList.toggle('must',!canPlay);$('hand').classList.toggle('nolegal',!canPlay);
+  $('bHint').disabled=!my||busy;$('bArrange').disabled=busy;$('bClear').disabled=!cs.length;$('bGroup').disabled=!cs.length;
+  const canCall=G.phase==='play'&&!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];
+  $('bCall').disabled=!canCall;$('bCall').hidden=!canCall&&!G.called[0];$('bCall').classList.toggle('called',!!G.called[0]);
+  $('bCall').innerHTML=G.called[0]?'Called it':'Call it <small>±'+(G.callWin??50)+'</small>';$('bCall').title='Bet '+(G.callWin??50)+' points that you go out first';
+  if(lastAct)lastAct.used=true;
+  const an=$('arrnote');an.hidden=!G.arrNote||busy;if(!G.arrNote)an.textContent='';if(G.arrNote)setHTML(an,G.arrNote+' <button class="x" id="anx" aria-label="Dismiss">✕</button>'+(G.arrDet?'<details><summary>Details</summary>'+G.arrDet+'</details>':''));
+  if(busy){an.hidden=false;an.textContent='Expert is thinking…';}
+  const hv=$('heval');hv.hidden=!S.practice;
+  const canCallNow=G.phase==='play'&&!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];
+  if(S.practice&&canCallNow&&G.callSimHand!==G.handNo)startCallSim();
+  const hl=$('hintline'),hu=G.hintUI,showH=hu&&hu.key===hintKey()&&G.turn===0&&G.phase==='play';hl.hidden=!showH;
+  if(showH)setHTML(hl,hu.html+(canCallNow&&!S.practice?'<span class="hintcall">Calling: '+callBit()+'</span>':'')+(hu.det?'<details><summary>Details</summary>'+hu.det+'</details>':''));
+  if(S.practice){if(!G.eval0)G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead);const e=G.eval0;
+    const tag=e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%';
+    setHTML(hv,'<div class="hrow"><span><span class="lbl">Hand</span><span class="sbar"><i style="width:'+Math.max(3,101-e.top)+'%"></i></span><b>'+tag+'</b></span>'+
+      '<span><span class="lbl">Call it?</span>'+callBit()+'</span></div>'+
+      '<details><summary>Details</summary>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · score '+e.sc.toFixed(1)+
+      '<br>Controls (plays that usually win the trick): '+esc(e.C.join(' · ')||'none')+'<br>Low plays (usually lose the lead): '+esc(e.L.join(' · ')||'none')+
+      '<br>Call estimate: '+(G.callSimRes&&G.callSimRes.n?G.callSimRes.n+' playouts of this hand with you calling':'quick estimate from the hand')+
+      ' · break-even is 50% · now '+makePlan(G.hands[0]).length+' plays left</details>');}
+  if(!(drag&&drag.moved))layoutHand();renderLog();saveGame();}
+function saveGame(){if(!G)return;try{localStorage.setItem('cpGame',JSON.stringify({v:1,G}));}catch(e){}
+  if(G.result&&(G.phase==='handover'||G.phase==='over'))recordHand();}
+function flyIn(p){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const src=(p===0?$('hand'):$('s'+p)).getBoundingClientRect(),sx=src.left+src.width/2,sy=p===0?src.top+20:src.top+src.height/2;
+  document.querySelectorAll('#center .trick > .pile .card').forEach((el,i)=>{const r=el.getBoundingClientRect();
+    try{el.animate([{transform:'translate('+(sx-r.left-r.width/2)+'px,'+(sy-r.top-r.height/2)+'px) scale(.5) rotate('+(i%2?-10:10)+'deg)',opacity:.5},{transform:'none',opacity:1}],{duration:430,delay:i*28,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(_){}});}
+// play this hand out (called) against random opponents in the background, for a per-hand calling estimate
+function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();
+  const go=()=>{if(G!==G0||G.handNo!==hand0)return;X.step(3);G.callSimRes={n:X.n,first:X.first};
+    if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;render();}};setTimeout(go,30);}
+let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
+function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
+function countTxt(n){return n>10?'More than 10 cards':n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
+function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
+function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip);
+  return '<div class="prev">'+prev.map(x=>'<div class="pg"><span>'+esc(nm(x.p))+'</span><div class="won'+(x.cards.length>4?' ov':'')+'">'+x.cards.map(c=>cardHTML(c,'mini')).join('')+'</div></div>').join('')+'</div>';}
+
+function lastCards(p){const a=(flash||G.trick).acts[p];return a&&a.cards?a.cards:[];}
+// Practice-mode hand evaluation: controls (plays that usually win when played on top) vs low plays
+// (plays that usually lose the lead when led), plus a bonus for leading. Calibrated against the bots.
+function heName(x){const r=k=>RN[k],rep=(k,m)=>Array(m).fill(r(k)).join('');
+  switch(x.type){case 'single':return r(x.top);case 'pair':return rep(x.top,2);case 'triple':return rep(x.top,3);case 'bomb':return rep(x.top,x.m);
+    case 'fullhouse':return rep(x.top,3)+'+'+rep(x.pair,2);case 'sflush':return r(x.lo)+'–'+r(x.top)+SUIT[x.s]+' flush';
+    case 'straight':return r(x.lo)+'–'+r(x.top);case 'pairs':{const a=[];for(let k=x.lo;k<=x.top;k++)a.push(rep(k,2));return a.join(' ');}
+    case 'triples':{const a=[];for(let k=x.lo;k<=x.top;k++)a.push(rep(k,3));return a.join(' ');}
+    case 'fullhouses':{const a=[];for(let k=x.lo;k<=x.top;k++)a.push(rep(k,3));return a.join(' ')+' + '+x.pairsR.map(k=>rep(k,2)).join(' ');}}return '';}
+function handEval(hand,leading){const pl=makePlan(hand);let ctl=0,low=0;const C=[],L=[];
+  for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6){ctl+=rt[1];C.push(heName(x));}if(rt[0]<0.4){low++;L.push(heName(x));}}
+  const sc=ctl-low+(leading?0.8:0);let i=0;while(i<HE.Q.length&&HE.Q[i]<=sc)i++;
+  const top=Math.max(1,101-i),p=callChance(hand,leading);
+  return {plays:pl.length,ctl,low,sc,top,call:p,C,L,leading};}
+function hintKey(){return G.turn+':'+G.log.length;}
+function setHTML(el,h){if(el._h===h)return;const d=el.querySelector('details'),op=d&&d.open;el._h=h;el.innerHTML=h;const d2=el.querySelector('details');if(d2&&op)d2.open=true;}
+// Yes / Close / No for calling; settles once the background playouts finish
+function callBit(){const r=G.callSimHand===G.handNo?G.callSimRes:null;if(r&&!r.done)return '<span class="est">estimating…</span>';
+  const e=G.eval0||(G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead)),p=callPct(e);
+  return '<span class="rec '+(p>=53?'y':p>=50?'c':'n')+'">'+(p>=53?'Yes':p>=50?'Close':'No')+'</span> <span class="lbl">'+p+'% to go out first</span>';}
+function callPct(ev){const sim=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;return Math.round((sim?sim.first/sim.n:ev.call)*100);}
+function callAdvice(ev){const sim=G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;const p=callPct(ev);return p>=53?'worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':p>=50?'a small edge if you call (~'+p+'%'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':'not worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')';}
+function findBombs(hand){
+  const groups=[],used=new Set();
+  // bombs you made yourself with Group come first and keep their cards
+  const byId={};for(const c of hand)byId[c.id]=c;
+  G.ubombs=(G.ubombs||[]).filter(ids=>ids.every(id=>byId[id])&&(classify(ids.map(id=>byId[id]))||{}).bomb);
+  G.ubombs.forEach((ids,i)=>{const cs=ids.map(id=>byId[id]),cb=classify(cs);
+    const label=cb.type==='sflush'?RN[cb.top-cb.size+1]+'–'+RN[cb.top]+' '+SUIT[cb.suit]+' flush':['','','','','Four','Five','Six'][cb.size]+' '+RN[cb.top]+'s';
+    groups.push({key:'u'+i,label,cards:sortCards(cs.slice())});cs.forEach(c=>used.add(c.id));});
+  if(G.arranged)return {groups,used,alts:[]}; // after Arrange, only the plan's bombs
+  const b=byRank(hand.filter(c=>!used.has(c.id)));
+  const br=new Set(G.broken||[]);
+  for(let r=0;r<13;r++)if(b[r].length>=4&&!br.has('k'+r)){groups.push({key:'k'+r,label:['','','','','Four','Five','Six'][b[r].length]+' '+RN[r]+'s',cards:b[r]});b[r].forEach(c=>used.add(c.id));}
+  const rest=hand.filter(c=>!used.has(c.id));
+  for(const run of sfRuns(rest)){if(br.has('f'+run.s+'-'+run.lo))continue;const cs=sfCards(rest,run.s,run.lo,run.hi);groups.push({key:'f'+run.s+'-'+run.lo,label:RN[run.lo]+'–'+RN[run.hi]+' '+SUIT[run.s]+' flush',cards:cs});cs.forEach(c=>used.add(c.id));}
+  // alternative groupings: a straight flush that overlaps a four-of-a-kind (or the reverse)
+  const alts=[];
+  for(const run of sfRuns(hand)){const key='f'+run.s+'-'+run.lo;if(groups.some(g=>g.key===key))continue;
+    const clash=groups.filter(g=>g.key[0]==='k'&&+g.key.slice(1)>=run.lo&&+g.key.slice(1)<=run.hi).map(g=>g.key);
+    if(clash.length)alts.push({now:groups.filter(g=>clash.includes(g.key)).map(g=>g.label).join(' + '),alt:RN[run.lo]+'–'+RN[run.hi]+' '+SUIT[run.s]+' straight flush',brk:clash,unbrk:[]});}
+  for(const k of br){if(k[0]!=='k')continue;const r=+k.slice(1);if(b[r].length<4)continue;
+    const sf=groups.find(g=>g.key[0]==='f'&&g.cards.some(c=>c.r===r));
+    if(sf)alts.push({now:sf.label.replace('flush','straight flush'),alt:['','','','','Four','Five','Six'][b[r].length]+' '+RN[r]+'s',brk:[sf.key],unbrk:[k]});}
+  return {groups,used,alts};}
+function layoutHand(){
+  const el=$('hand'),W=el.clientWidth||600;
+  if(!G.order0)G.order0=G.hands[0].map(c=>c.id);
+  const byId={};for(const c of G.hands[0])byId[c.id]=c;
+  G.order0=G.order0.filter(id=>byId[id]);for(const c of G.hands[0])if(!G.order0.includes(c.id))G.order0.push(c.id);
+  const B=S.bombs?findBombs(G.hands[0]):{groups:[],used:new Set()};
+  const main=G.order0.map(id=>byId[id]).filter(c=>!B.used.has(c.id));
+  const cw=W<480?46:W<800?54:64,ch=cw*1.4,lab=B.groups.length?22:0,gap=18;
+  let bstep=cw*.46;const gw=g=>cw+(g.cards.length-1)*bstep;
+  let totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);
+  const stacked=B.groups.length&&(W<640||totB>W*.45);
+  if(stacked&&totB-gap>W){bstep=Math.max(cw*.28,bstep*(W-B.groups.length*(cw+gap))/(totB-B.groups.length*(cw+gap)));totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);}
+  let html='',x=0;
+  for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0" title="Select this bomb">Bomb · '+esc(g.label)+' <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
+    g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key);});x+=gw(g)+gap;}
+  const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+ch+12:lab;
+  const gaps=new Set(G.gaps||[]),gapW=Math.round(cw*.3);GRP=[];
+  const gapsIn=(a,b)=>{let k=0;for(let i=a+1;i<b;i++)if(gaps.has(main[i].id))k++;return k;};
+  let rows=1,step=n>1?Math.min(cw+4,(Wm-cw-gapsIn(0,n)*gapW)/(n-1)):0;
+  if(step<cw*.42&&n>10)rows=2;
+  // where the second row starts: at the group boundary nearest the middle, so no group is split across rows
+  let brk=rows>1?Math.ceil(n/2):n;
+  if(rows>1&&gaps.size){let best=-1,bd=1e9;for(let i=1;i<n;i++)if(gaps.has(main[i].id)&&Math.abs(i-n/2)<bd&&Math.abs(i-n/2)<=n*0.2){bd=Math.abs(i-n/2);best=i;}if(best>0)brk=best;}
+  const rowOf=i=>i>=brk?1:0,colOf=i=>i>=brk?i-brk:i;
+  const per=Math.max(1,Math.max(brk,n-brk));let mg=0;mg=Math.max(gapsIn(0,brk),rows>1?gapsIn(brk,n):0);
+  step=per>1?Math.min(cw+4,(Wm-cw-mg*gapW)/(per-1)):0;
+  if(rows>1&&gaps.size)y0+=14; // room for the top row's brackets, drawn above it
+  const rowH=cw*.8,pos=[];
+  let gx=0;main.forEach((c,i)=>{const row=rowOf(i),col=colOf(i);if(col===0)gx=0;else if(gaps.has(c.id))gx+=gapW;
+    const x=x0+col*step+gx,y=y0+row*rowH;pos.push({id:c.id,x,y});html+=cardEl(c,'',x,y,i,false);});
+  HL={cw,ch,step,per,rows,rowH,n,x0,y0,ids:main.map(c=>c.id),pos};window.__hand=G.hands[0];
+  // a quiet bracket under each group of cards (groups are separated by the gaps)
+  if(gaps.size){let st=0;const seg=(a,b)=>{if(b-a>=1){const up=rows>1&&rowOf(a)===0,L=pos[a].x+3,Rr=pos[b].x+cw-3,y=up?pos[a].y-16:pos[b].y+ch+2;GRP.push(main.slice(a,b+1).map(c=>c.id));
+      html+='<div class="gline'+(up?' up':'')+'" role="button" tabindex="0" aria-label="Select this group" data-g="'+(GRP.length-1)+'" style="left:'+L+'px;top:'+y+'px;width:'+(Rr-L)+'px"></div>';}};
+    for(let i=1;i<=n;i++){const newRow=i<n&&i===brk&&rows>1;if(i===n||newRow||gaps.has(main[i].id)){seg(st,i-1);st=i;}}}
+  window.__grp=GRP;
+  el.style.height=(y0+ch+(rows-1)*rowH+(gaps.size?20:0))+'px';el.style.setProperty('--cw',cw+'px');
+  el.innerHTML=html;
+  const live=(G.broken||[]).filter(k=>{const h=G.hands[0];if(k[0]==='k'){const r=+k.slice(1);return h.filter(c=>c.r===r).length>=4;}const [su,lo]=k.slice(1).split('-').map(Number);return sfRuns(h).some(x=>x.s===su&&x.lo<=lo&&x.hi>=lo+4);});
+  $('bRegroup').hidden=!(S.bombs&&(live.length||G.arranged));
+  const alts=S.bombs?B.alts||[]:[];const ba=$('balt');ba.hidden=!alts.length;
+  ba.innerHTML=alts.length?'<span>Overlapping bombs:</span>'+alts.map((a,i)=>'<button data-i="'+i+'" title="Regroup these cards as the other bomb">⇄ Use the '+esc(a.alt)+' instead of '+esc(a.now)+'</button>').join(''):'';
+  ALTS=alts;}
+function cardEl(c,extra,x,y,z,isBomb){
+  return cardHTML(c,(sel.has(c.id)?'sel ':'')+extra).replace('class="card','tabindex="0" role="button" aria-pressed="'+sel.has(c.id)+'" aria-label="'+RN[c.r]+' of '+['spades','hearts','clubs','diamonds'][c.s]+'"'+(isBomb?' data-b="'+isBomb+'"':'')+' style="left:'+x+'px;top:'+y+'px;z-index:'+z+'" class="card');}
+function renderLog(){
+  const out=[];let i=0;
+  for(const e of G.log){i++;const who='<b>'+esc(nm(e.p))+'</b>';
+    if(e.t==='play')out.push('<li>'+who+': '+esc(e.d)+'</li>');
+    else if(e.t==='pass')out.push('<li>'+who+' passed</li>');
+    else if(e.t==='call')out.push('<li class="w">'+who+' called it!</li>');
+    else if(e.t==='out')out.push('<li class="w">'+who+(e.p===0?' are':' is')+' out '+(e.place===1?'first':'second')+'</li>');
+    else if(e.t==='win')out.push('<li class="w sep">'+who+' won the trick'+(e.pts?' (+'+e.pts+')':'')+'</li>');}
+  $('logl').innerHTML=out.reverse().join('');}
+
+function loadRec(){try{const o=JSON.parse(localStorage.getItem('cpRecords')||'null');if(o&&o.v===1)return o;}catch(e){}return {v:1,games:0,wins:0,streak:0,best:0,bestHand:null,calls:0,callsWon:0,list:[]};}
+function saveRec(r){try{localStorage.setItem('cpRecords',JSON.stringify(r));}catch(e){}}
+function recordHand(){if(G.recHand===G.handNo)return;G.recHand=G.handNo;const r=loadRec(),row=G.result.rows[0];
+  if(!r.bestHand||row.total>r.bestHand.pts)r.bestHand={pts:row.total,date:new Date().toISOString().slice(0,10)};
+  if(G.called[0]){r.calls++;if(G.result.first===0)r.callsWon++;}
+  if(G.phase==='over'&&!G.recGame){G.recGame=true;const mx=Math.max(...G.scores),won=G.scores[0]===mx;
+    const place=1+G.scores.filter((x,p)=>p>0&&x>G.scores[0]).length;
+    r.games++;if(won){r.wins++;r.streak++;}else r.streak=0;r.best=Math.max(r.best||0,r.streak);
+    r.list.push({d:new Date().toISOString().slice(0,10),you:G.scores[0],opp:[G.scores[1],G.scores[2]],names:[G.names[1],G.names[2]],lv:[G.levels[1],G.levels[2]],place,target:G.target,hands:G.handNo});
+    r.list.sort((a,b)=>b.you-a.you);r.list=r.list.slice(0,10);}
+  saveRec(r);try{localStorage.setItem('cpGame',JSON.stringify({v:1,G}));}catch(e){}}
+function showRecords(){const r=loadRec(),L={easy:'Easy',medium:'Medium',sharp:'Sharp',expert:'Expert'};
+  const rows=r.list.map((x,i)=>'<tr><td>'+(i+1)+'</td><td class="tot">'+x.you+'</td><td>'+['Won','2nd','3rd'][x.place-1]+'</td><td>'+esc(x.names[0])+' '+x.opp[0]+' ('+L[x.lv[0]]+') · '+esc(x.names[1])+' '+x.opp[1]+' ('+L[x.lv[1]]+')</td><td>'+x.target+'</td><td>'+x.d+'</td></tr>').join('');
+  $('recBox').innerHTML='<h2>Records</h2><p class="note">Kept in this browser on this device.</p>'+
+    '<div class="stats"><div><b>'+r.games+'</b>games</div><div><b>'+r.wins+'</b>wins'+(r.games?' ('+Math.round(100*r.wins/r.games)+'%)':'')+'</div><div><b>'+r.streak+'</b>win streak</div><div><b>'+(r.best||0)+'</b>best streak</div><div><b>'+(r.bestHand?(r.bestHand.pts>0?'+':'')+r.bestHand.pts:'–')+'</b>best hand</div><div><b>'+(r.calls?r.callsWon+'/'+r.calls:'–')+'</b>calls won</div></div>'+
+    (rows?'<h3>Your highest final scores</h3><div class="tw"><table><thead><tr><th>#</th><th>Score</th><th>Result</th><th>Opponents</th><th>To</th><th>Date</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>No finished games yet. Records appear here once a game reaches its target.</p>')+
+    '<div class="row"><button id="recReset">Reset records</button><button id="recDone" class="go">Back to the table</button></div>';
+  $('mRec').classList.add('open');$('recDone').onclick=closeAll;
+  $('recReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.armed){saveRec({v:1,games:0,wins:0,streak:0,best:0,bestHand:null,calls:0,callsWon:0,list:[]});showRecords();}else{b.dataset.armed=1;b.textContent='Tap again to erase all records';}};}
+function showEnd(){
+  const R=G.result,first=R.first,last=R.last;
+  const rows=R.rows.map(r=>'<tr><td>'+esc(nm(r.p))+'</td><td>'+['1st','2nd','3rd'][r.place-1]+'</td><td>'+r.captured+'</td><td>'+(r.transfer?(r.transfer>0?'+':'')+r.transfer:'–')+'</td><td>'+(r.call?(r.call>0?'+':'')+r.call:'–')+'</td><td class="tot">'+(r.total>0?'+':'')+r.total+'</td><td class="tot">'+G.scores[r.p]+'</td></tr>').join('');
+  const lr=R.rows[last];
+  const poss=p=>p===0?'your':esc(nm(p))+'’s';
+  let note=esc(nm(first))+' went out first and '+(first===0?'collect ':'collects ')+poss(last)+' '+lr.captured+' trick points plus '+lr.left+' points left in hand.';
+  const over=G.phase==='over';let head='Hand '+G.handNo+' scored';
+  if(over){const mx=Math.max(...G.scores),w=G.scores.map((s,p)=>s===mx?p:-1).filter(p=>p>=0);head=w.length>1?'A tie at '+mx+'!':(w[0]===0?'You win, ':esc(nm(w[0]))+' wins, ')+mx+' to '+G.scores.filter((s,p)=>p!==w[0]).join(' and ');}
+  $('endBox').innerHTML='<h2>'+head+'</h2><p class="note">'+note+'</p>'+recapHTML()+'<div class="tw"><table><thead><tr><th>Player</th><th>Out</th><th>Tricks</th><th>Handover</th><th>Call</th><th>Hand</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    (G.outOrder.length&&R.rows[last]?'<h3>'+(last===0?'You were':esc(nm(last))+' was')+' left holding</h3>'+miniRow(G.hands[last]):'')+
+    '<div class="row">'+(over?'<button id="eNew" class="go">New game</button>':'<button id="eNext" class="go">Deal next hand</button>')+'</div>';
+  $('mEnd').classList.add('open');
+  const b=$('eNext')||$('eNew');b.onclick=()=>{if(over)newMatch();else deal();};b.focus();}
+function recapHTML(){
+  const tricks=[];let cur=[];
+  for(const e of G.log){if(e.t==='play')cur.push(e);else if(e.t==='win'){tricks.push({w:e.p,pts:e.pts,plays:cur});cur=[];}
+    else if(e.t==='end'&&cur.length){tricks.push({w:cur[cur.length-1].p,pts:cur.reduce((a,x)=>a+ptsOf(x.cards),0),plays:cur,open:true});cur=[];}}
+  const who=p=>p===0?'You':esc(G.names[p]),items=[];
+  for(let p=0;p<G.n;p++)if(G.called[p]){const ok=G.result.first===p;items.push('<li><b>'+who(p)+'</b> called it and '+(ok?'went out first: <b>+'+(G.callWin??50)+'</b>':'didn\u2019t go out first: <b>−'+(G.callLose??50)+'</b>')+'</li>');}
+  const big=tricks.filter(t=>t.pts>0).sort((a,b)=>b.pts-a.pts).slice(0,3);
+  for(const t of big){const win=t.plays[t.plays.length-1],prev=t.plays.length>1?t.plays[t.plays.length-2]:null;
+    items.push('<li><b>'+who(t.w)+'</b> '+(t.w===0?'took':'took')+' <b>'+t.pts+'</b> with '+esc(win.d.toLowerCase().startsWith('bomb')?win.d:win.d)+(prev&&prev.p!==t.w?', over '+(prev.p===0?'your':who(prev.p)+'\u2019s')+' '+esc(prev.d):'')+(t.open?' (last trick of the hand)':'')+'</li>');}
+  for(const t of tricks)for(const x of t.plays)if(/^Bomb|straight flush/.test(x.d)&&!big.some(b=>b===t&&b.plays[b.plays.length-1]===x))
+    items.push('<li><b>'+who(x.p)+'</b> bombed: '+esc(x.d)+(t.w===x.p?', winning '+t.pts+' points':', but '+who(t.w)+' won the trick')+'</li>');
+  return items.length?'<h3>How the hand went</h3><ul class="recap">'+items.join('')+'</ul>':'';}
+function closeAll(){for(const m of document.querySelectorAll('.modal'))m.classList.remove('open');}
+
+// events
+const hand=$('hand');
+const breakBomb=k=>{if(k[0]==='u')G.ubombs.splice(+k.slice(1),1);else G.broken=(G.broken||[]).concat([k]);};
+let GRP=[];
+const pickGroup=ids=>{const all=ids.every(i=>sel.has(i));sel.clear();if(!all)ids.forEach(i=>sel.add(i));render();};
+hand.addEventListener('click',e=>{
+  const g=e.target.closest('.gline');if(g){const ids=GRP[+g.dataset.g];if(ids)pickGroup(ids);return;}
+  const b=e.target.closest('.blabel');if(!b)return;
+  if(e.target.closest('.bx')){breakBomb(b.dataset.k);render();return;}
+  pickGroup([...hand.querySelectorAll('.card[data-b="'+b.dataset.k+'"]')].map(c=>+c.dataset.id));});
+hand.addEventListener('keydown',e=>{const g=e.target.closest('.gline');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const ids=GRP[+g.dataset.g];if(ids)pickGroup(ids);}});
+hand.addEventListener('pointerdown',e=>{const c=e.target.closest('.card');if(!c||e.button>0)return;
+  drag={bomb:c.dataset.b||'',id:+c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,l0:parseFloat(c.style.left),t0:parseFloat(c.style.top),moved:false};try{c.setPointerCapture(e.pointerId);}catch(_){}});
+hand.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x0,dy=e.clientY-drag.y0;
+  if(!drag.moved&&Math.hypot(dx,dy)<8)return;drag.moved=true;const el=drag.el;el.classList.add('drag');el.style.left=(drag.l0+dx)+'px';el.style.top=(drag.t0+dy)+'px';el.style.zIndex=999;});
+hand.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+  if(!d.moved){sel.has(d.id)?sel.delete(d.id):sel.add(d.id);render();return;}
+  const r=hand.getBoundingClientRect(),x=e.clientX-r.left-HL.x0,y=e.clientY-r.top-HL.y0;
+  const X=e.clientX-r.left,Y=e.clientY-r.top;let near=0,nd=1e9;
+  HL.pos.forEach((q,i)=>{const d=Math.abs(q.x+HL.cw/2-X)+2*Math.abs(q.y+HL.ch/2-Y);if(d<nd){nd=d;near=i;}});
+  const after=HL.pos.length&&X>HL.pos[near].x+HL.cw/2?1:0;
+  G.gaps=(G.gaps||[]).filter(i=>i!==d.id);
+  if(d.bomb){breakBomb(d.bomb);if(y<-HL.ch*0.5){render();return;}}
+  const ids=HL.ids.filter(i=>i!==d.id),o=G.order0;let idx=near+after;if(HL.ids.indexOf(d.id)>=0&&HL.ids.indexOf(d.id)<near+after)idx--;idx=Math.max(0,Math.min(ids.length,idx));
+  o.splice(o.indexOf(d.id),1);const tgt=ids[Math.min(idx,ids.length-1)];
+  if(tgt===undefined)o.push(d.id);else{const ti=o.indexOf(tgt);o.splice(idx>=ids.length?ti+1:ti,0,d.id);}render();});
+hand.addEventListener('pointercancel',()=>{if(drag){drag=null;render();}});
+$('bGroup').onclick=()=>{const ids=G.order0.filter(id=>sel.has(id));
+  const cb=classify(G.hands[0].filter(c=>sel.has(c.id)));
+  if(cb&&cb.bomb&&S.bombs){G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length).concat([ids]);G.gaps=(G.gaps||[]).filter(i=>!sel.has(i));sel.clear();render();
+    $('status').className='status ok';$('status').textContent='That\u2019s a bomb: '+describe(cb)+'. Moved it to your bombs.';return;}G.order0=G.order0.filter(id=>!sel.has(id)).concat(ids);G.gaps=(G.gaps||[]).filter(i=>!sel.has(i)).concat(ids.length?[ids[0]]:[]);sel.clear();render();};
+function arrangeBy(plays,msg){const hand=G.hands[0];
+  const rankT={straight:0,pairs:1,triples:2,fullhouses:3,fullhouse:4,triple:5,pair:6,single:7,bomb:8,sflush:8};
+  plays.sort((a,b)=>rankT[a.combo.type]-rankT[b.combo.type]||a.combo.top-b.combo.top);
+  // the bomb area shows exactly the plan's bombs (no re-detection that could steal cards from the plan's plays)
+  G.ubombs=plays.filter(x=>x.combo.bomb).map(x=>x.cards.map(c=>c.id));G.broken=[];G.arranged=true;
+  const seen=new Set(),order=[],gaps=[];for(const x of plays){const ids=x.cards.map(c=>c.id).filter(i=>!seen.has(i));if(!ids.length)continue;gaps.push(ids[0]);ids.forEach(i=>{seen.add(i);order.push(i);});}
+  for(const c of hand)if(!seen.has(c.id)){order.push(c.id);gaps.push(c.id);}
+  G.order0=order;G.gaps=gaps;sel.clear();render();
+  G.arrNote=msg;render();}
+let busy=false;
+function think(make,budget,done,key){ // run a search in small slices, then hand back the result
+  const G0=G,k0=key(),S=make(),t0=performance.now();busy=true;render();
+  const go=()=>{if(G!==G0||key()!==k0){busy=false;render();return;}S.step(1);if(performance.now()-t0<budget&&S.done<400){setTimeout(go,0);return;}busy=false;done(S);};go();}
+$('arrnote').addEventListener('click',e=>{if(e.target.id==='anx'){G.arrNote='';render();}});
+$('bArrange').onclick=()=>{if(busy)return;
+  think(()=>arrangeSearch(G,0),1600,X=>{const r=X.ranked();let plays,msg,det='';
+    if(!r.length){plays=planToPlays(G.hands[0],makePlan(G.hands[0]),false);msg='Arranged into '+plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'')+'.';}
+    else{const b=r[0];plays=b.plays;const n=plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'');
+      msg=r.length>1?'Arranged: <b>'+esc(b.name)+'</b> (best of '+r.length+' groupings).':'Arranged into '+n+'.';
+      det=n+'.'+(r.length>1?' Average score this hand over '+X.done+' guessed deals: '+r.map(x=>esc(x.name)+' '+(x.avg>=0?'+':'')+x.avg.toFixed(0)).join(' · ')+'.':' No other grouping was worth comparing.');}
+    G.arrDet=det;arrangeBy(plays,msg);},()=>G.hands[0].map(c=>c.id).join());};
+let ALTS=[];
+$('balt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=ALTS[+b.dataset.i];if(!a)return;
+  G.broken=(G.broken||[]).filter(k=>!a.unbrk.includes(k)).concat(a.brk);render();});
+$('bRegroup').onclick=()=>{G.broken=[];G.arranged=false;render();};
+$('bSort').onclick=()=>{G.gaps=[];G.arranged=false;G.ubombs=[];const rk={};for(const c of G.hands[0])rk[c.id]=c;G.order0.sort((a,b)=>rk[a].r-rk[b].r||rk[a].s-rk[b].s||a-b);render();};
+$('hand').addEventListener('dblclick',e=>{const c=e.target.closest('.card');if(!c)return;const r=G.hands[0].find(x=>x.id===+c.dataset.id).r;for(const x of G.hands[0])if(x.r===r)sel.add(x.id);render();});
+$('hand').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){const c=e.target.closest('.card');if(c){e.preventDefault();const id=+c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render();const n=$('hand').querySelector('[data-id="'+id+'"]');n&&n.focus();}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('.modal.open')){if(!$('mEnd').classList.contains('open'))closeAll();}else{sel.clear();render();}}});
+$('bClear').onclick=()=>{sel.clear();render();};
+$('bPlay').onclick=()=>{const cs=selCards();if(!legal(G,0,cs).ok)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'play',used:false};after(doPlay(G,0,cs),snap);};
+$('bPass').onclick=()=>{if(G.turn!==0||!G.trick.top)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'pass',used:false};after(doPass(G,0),snap);};
+function alignToMine(cards){const cb=classify(cards);if(!cb||cb.type==='sflush')return cards;
+  const pos={};G.order0.forEach((id,i)=>pos[id]=i);const hand=G.hands[0],need={};for(const c of cards)need[c.r]=(need[c.r]||0)+1;
+  const span=cs=>{const p=cs.map(c=>pos[c.id]);return Math.max(...p)-Math.min(...p);};
+  let best=cards,bs=span(cards);
+  for(const a of hand.filter(c=>need[c.r])){const ch=[];
+    for(const r in need)ch.push(...hand.filter(c=>c.r===+r).sort((x,y)=>Math.abs(pos[x.id]-pos[a.id])-Math.abs(pos[y.id]-pos[a.id])).slice(0,need[r]));
+    const c2=classify(ch);if(c2&&c2.type===cb.type&&span(ch)<bs){bs=span(ch);best=ch;}}
+  return best;}
+const pname=c=>c?describe(classify(c)):'pass';
+const psig=c=>c?playSig(c):'pass';
+function selectPlay(c){const h=c?alignToMine(c):null;sel.clear();if(h)for(const x of h)sel.add(x.id);return h;}
+let hintRun=0;
+$('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play')return;
+  const run=++hintRun,k0=hintKey(),G0=G,h0=hintFor(G,0),shown=selectPlay(h0),selSig=()=>[...sel].sort((a,b)=>a-b).join();
+  const sel0=selSig(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  G.hintUI={key:k0,html:'<b>Hint:</b> '+esc(cap(pname(shown)))+' <span class="chk">· Expert is checking…</span>'};
+  const canCallH=!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];if(canCallH&&G.callSimHand!==G.handNo)startCallSim();render();
+  const X=expertSearch(G,0),t0=performance.now();
+  const go=()=>{if(run!==hintRun||G!==G0||hintKey()!==k0)return;X.step(1);
+    if(performance.now()-t0<1300&&X.done<400){setTimeout(go,0);return;}
+    const best=X.best(),v=i=>X.tot[i]/Math.max(1,X.n[i]);
+    const opts=X.cands.map((c,i)=>({c,v:v(i)})).sort((a,b)=>b.v-a.v);
+    const det=X.cands.length<2?'':'Expected score this hand over '+X.done+' guessed deals: '+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+(o.v>=0?'+':'')+o.v.toFixed(0)).join(' · ')+
+      '. Expert only overrides Sharp when the gap is clearly bigger than the noise.';
+    let html;
+    if(X.cands.length<2||psig(best)===psig(h0))html='<b>Hint:</b> '+esc(cap(pname(shown)))+' <span class="ok">✓ Expert agrees</span>';
+    else{const bi=X.cands.indexOf(best),hi=X.cands.findIndex(c=>psig(c)===psig(h0)),gap=Math.round(v(bi)-(hi>=0?v(hi):v(X.sharpIdx)));
+      const untouched=selSig()===sel0;let used=null;if(untouched)used=selectPlay(best);
+      html='<b>Expert prefers:</b> '+esc(cap(pname(used||best)))+' <span class="alt">· about '+Math.max(1,gap)+' points better than '+esc(pname(shown))+'</span>'+
+        (untouched?'':'<button class="use" id="huse">Use it</button>');
+      G.hintBest=best;}
+    G.hintUI={key:k0,html,det};render();};
+  setTimeout(go,0);};
+$('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
+$('bCall').onclick=()=>{$('cwin').textContent='+'+(G.callWin??50);$('close').textContent='−'+(G.callLose??50);$('mCall').classList.add('open');};
+$('cNo').onclick=closeAll;$('cYes').onclick=()=>{doCall(G,0);closeAll();render();};
+$('bRules').onclick=()=>$('mRules').classList.add('open');$('rDone').onclick=closeAll;
+$('bRec').onclick=showRecords;
+let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
+  if(mid&&!newArm){$('bNew').textContent='Start over?';newArm=setTimeout(()=>{newArm=null;$('bNew').textContent='New game';},3000);return;}
+  clearTimeout(newArm);newArm=null;$('bNew').textContent='New game';newMatch();};
+$('bLog').onclick=()=>$('log').classList.toggle('open');
+$('bSet').onclick=()=>{$('oTarget').value=S.target;$('oN1').value=S.n1;$('oN2').value=S.n2;$('oL1').value=S.l1;$('oL2').value=S.l2;$('oSpeed').value=S.speed;$('oShow').checked=S.show;$('oFour').checked=S.four;$('oStake').value=String(S.stake||50);$('oPrac').checked=S.practice;$('oMem').value=S.memory;$('oBombs').checked=S.bombs;$('mSet').classList.add('open');};
+$('sDone').onclick=()=>{S.target=+$('oTarget').value;S.n1=$('oN1').value.trim()||'Left';S.n2=$('oN2').value.trim()||'Right';S.l1=$('oL1').value;S.l2=$('oL2').value;S.speed=+$('oSpeed').value;S.show=$('oShow').checked;S.four=$('oFour').checked;S.stake=+$('oStake').value;S.practice=$('oPrac').checked;S.memory=$('oMem').value;G.memory=S.memory;S.bombs=$('oBombs').checked;saveS();document.body.classList.toggle('two',!S.four);
+  G.names[1]=S.n1;G.names[2]=S.n2;G.levels[1]=S.l1;G.levels[2]=S.l2;closeAll();render();schedule();};
+for(const m of document.querySelectorAll('.modal'))m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mEnd')closeAll();});
+const ro=new ResizeObserver(()=>G&&render());ro.observe($('hand'));
+
+document.body.classList.toggle('two',!S.four);
+function loadSaved(){try{const t=localStorage.getItem('cpGame');if(!t)return null;const o=JSON.parse(t);return o&&o.G&&o.G.hands&&o.v===1?o:null;}catch(e){return null;}}
+function start(data){
+  if(!(data&&data.G&&data.G.hands))data=loadSaved()||{};
+  if(data&&data.G&&data.G.hands){G=data.G;render();if(G.phase==='play')schedule();else if(G.phase==='handover'||G.phase==='over')showEnd();}
+  else newMatch();}
+window.claude?.hot?.snapshot?.(()=>({G}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>

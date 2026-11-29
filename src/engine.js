@@ -1,0 +1,501 @@
+// ===== ENGINE: Big Two family variant =====
+const RN=['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
+const SUIT=['♠','♥','♣','♦'];
+const RED=[false,true,false,true];
+const ptsR=r=>(r===7||r===10)?10:(r===2?5:0);
+const ptsOf=cs=>cs.reduce((a,c)=>a+ptsR(c.r),0);
+const is3D=c=>c.r===0&&c.s===3;
+let RNG=Math.random;
+
+function makeDeck(){const d=[];let id=0;
+  for(let s=0;s<4;s++)for(let r=0;r<13;r++)d.push({id:id++,r,s});
+  for(const s of [0,1])for(let r=0;r<13;r++)d.push({id:id++,r,s});
+  return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const sortCards=cs=>cs.sort((a,b)=>a.r-b.r||a.s-b.s||a.id-b.id);
+function countsOf(cs){const c=Array(13).fill(0);for(const x of cs)c[x.r]++;return c;}
+
+// ---- classification ----
+function classify(cards){
+  const n=cards.length;if(!n)return null;
+  const cnt=countsOf(cards),ranks=[];for(let r=0;r<13;r++)if(cnt[r])ranks.push(r);
+  const mk=(type,top,x)=>Object.assign({type,top,size:n,bomb:type==='bomb'||type==='sflush'},x||{});
+  if(ranks.length===1)return mk(n===1?'single':n===2?'pair':n===3?'triple':'bomb',ranks[0]);
+  const hi=ranks[ranks.length-1];
+  const consec=hi<=11&&ranks.every((r,i)=>!i||r===ranks[i-1]+1);
+  const all=k=>ranks.every(r=>cnt[r]===k);
+  if(consec&&all(1)&&n>=5){const flush=cards.every(c=>c.s===cards[0].s);return mk(flush?'sflush':'straight',hi,flush?{suit:cards[0].s}:{});}
+  if(consec&&all(2))return mk('pairs',hi);
+  if(consec&&all(3))return mk('triples',hi);
+  if(n===5&&ranks.length===2){const t=ranks.find(r=>cnt[r]===3);if(t!==undefined)return mk('fullhouse',t);}
+  if(n%5===0&&n>=10){const k=n/5;
+    for(let s=11-k+1;s>=0;s--){let ok=true;for(let i=0;i<k;i++)if(cnt[s+i]<3){ok=false;break;}
+      if(!ok)continue;const rem=cnt.slice();for(let i=0;i<k;i++)rem[s+i]-=3;
+      if(rem.every(x=>x%2===0))return mk('fullhouses',s+k-1,{k});}}
+  return null;}
+
+function beats(a,b){
+  if(!b)return true;
+  if(a.bomb){if(!b.bomb)return true;
+    if(a.size!==b.size)return a.size>b.size;
+    const ka=a.type==='bomb'?2:1,kb=b.type==='bomb'?2:1;
+    if(ka!==kb)return ka>kb;return a.top>b.top;}
+  if(b.bomb)return false;
+  return a.type===b.type&&a.size===b.size&&a.top>b.top;}
+
+const NAMES={single:'Single',pair:'Pair',triple:'Three of a kind',pairs:'Consecutive pairs',triples:'Consecutive triples',
+  fullhouse:'Full house',fullhouses:'Consecutive full houses',straight:'Straight',bomb:'Bomb',sflush:'Straight flush bomb'};
+function describe(c){
+  const R=RN[c.top];
+  switch(c.type){
+    case 'single':return R;
+    case 'pair':return 'Pair of '+R+'s';
+    case 'triple':return 'Three '+R+'s';
+    case 'bomb':return 'Bomb: '+['','','','','four','five','six'][c.size]+' '+R+'s';
+    case 'pairs':return (c.size/2)+' consecutive pairs to '+R;
+    case 'triples':return (c.size/3)+' consecutive triples to '+R;
+    case 'fullhouse':return 'Full house, '+R+'s';
+    case 'fullhouses':return c.k+' full houses to '+R+'s';
+    case 'straight':return c.size+'-card straight to '+R;
+    case 'sflush':return c.size+'-card straight flush to '+R+SUIT[c.suit];}
+  return '';}
+function typeReq(c){ // what kind of hand beats c, for status text
+  if(c.bomb)return 'a bigger bomb';
+  const t={single:'a higher single',pair:'a higher pair',triple:'a higher three of a kind',fullhouse:'a higher full house',
+    pairs:'higher '+(c.size/2)+' consecutive pairs',triples:'higher '+(c.size/3)+' consecutive triples',
+    fullhouses:'higher '+c.k+' consecutive full houses',straight:'a higher '+c.size+'-card straight'}[c.type];
+  return t+' (or a bomb)';}
+
+// ---- generation of plays from a hand ----
+function byRank(hand){const b=Array.from({length:13},()=>[]);for(const c of hand)b[c.r].push(c);return b;}
+function sfRuns(hand){ // maximal straight-flush runs per suit: [{s,lo,hi}]
+  const out=[];for(let s=0;s<4;s++){const has=Array(12).fill(false);for(const c of hand)if(c.s===s&&c.r<12)has[c.r]=true;
+    let r=0;while(r<12){if(!has[r]){r++;continue;}let e=r;while(e+1<12&&has[e+1])e++;if(e-r+1>=5)out.push({s,lo:r,hi:e});r=e+1;}}
+  return out;}
+function sfCards(hand,s,lo,hi){const out=[];for(let r=lo;r<=hi;r++)out.push(hand.find(c=>c.s===s&&c.r===r));return out;}
+// pick cards: needs = array of [rank,m]; avoid = Set of ids preferred not to use; force3D
+function pick(hand,needs,avoid,force3D){
+  const b=byRank(hand),out=[];
+  for(const [r,m] of needs){
+    const list=b[r].slice().sort((x,y)=>(force3D&&is3D(y)?1:0)-(force3D&&is3D(x)?1:0)||((avoid&&avoid.has(x.id))?1:0)-((avoid&&avoid.has(y.id))?1:0));
+    if(list.length<m)return null;out.push(...list.slice(0,m));}
+  return out;}
+
+// all plays in hand that beat `top` (top null => not used)
+function genBeats(hand,top,avoid){
+  const c=countsOf(hand),res=[],add=cs=>{if(!cs)return;const cb=classify(cs);if(cb&&beats(cb,top))res.push({cards:cs,combo:cb});};
+  if(!top.bomb){
+    const t=top.type,n=top.size;
+    if(t==='single'||t==='pair'||t==='triple'){const m=n;for(let r=top.top+1;r<13;r++)if(c[r]>=m)add(pick(hand,[[r,m]],avoid));}
+    if(t==='pairs'||t==='triples'||t==='straight'){const m=t==='pairs'?2:t==='triples'?3:1,L=n/m;
+      for(let s=0;s+L-1<=11;s++){const hi=s+L-1;if(hi<=top.top)continue;let ok=true;for(let r=s;r<=hi;r++)if(c[r]<m){ok=false;break;}
+        if(ok){const nd=[];for(let r=s;r<=hi;r++)nd.push([r,m]);add(pick(hand,nd,avoid));}}}
+    if(t==='fullhouse'){for(let tr=top.top+1;tr<13;tr++)if(c[tr]>=3)for(let p=0;p<13;p++)if(p!==tr&&c[p]>=2)add(pick(hand,[[tr,3],[p,2]],avoid));}
+    if(t==='fullhouses'){const k=top.k;
+      for(let s=0;s+k-1<=11;s++){const hi=s+k-1;if(hi<=top.top)continue;let ok=true;for(let r=s;r<=hi;r++)if(c[r]<3){ok=false;break;}
+        if(!ok)continue;const rem=c.slice();for(let r=s;r<=hi;r++)rem[r]-=3;
+        const nd=[];for(let r=s;r<=hi;r++)nd.push([r,3]);
+        // choose k pairs: prefer ranks with exactly 2 left, low first, then others
+        const order=[];for(let r=0;r<13;r++)if(rem[r]>=2)order.push(r);
+        order.sort((a,b)=>((rem[a]===2||rem[a]===4)?0:1)-((rem[b]===2||rem[b]===4)?0:1)||a-b);
+        let need=k;const extra={};for(const r of order){while(need&&rem[r]>=2){rem[r]-=2;extra[r]=(extra[r]||0)+2;need--;}if(!need)break;}
+        if(need)continue;
+        const nd2=nd.map(([r,m])=>[r,m+(extra[r]||0)]);for(const r in extra)if(!nd2.find(x=>x[0]===+r))nd2.push([+r,extra[r]]);
+        add(pick(hand,nd2,avoid));}}
+  }
+  for(let r=0;r<13;r++)for(let m=4;m<=c[r];m++)add(pick(hand,[[r,m]],avoid));
+  for(const run of sfRuns(hand))for(let lo=run.lo;lo<=run.hi-4;lo++)for(let hi=lo+4;hi<=run.hi;hi++)add(sfCards(hand,run.s,lo,hi));
+  return res;}
+
+// ---- planning: split a hand into combos, minimising cost ----
+function unitCost(type,top){
+  if(type==='bomb'||type==='sflush')return W.bomb;
+  if(type==='single'&&top===12)return TUNE.two1;
+  if(type==='pair')return (1-W.sgl*top/12)*TUNE.pairMul;
+  if(type==='single'||type==='pair')return 1-W.sgl*top/12;
+  if(type==='triple'||type==='fullhouse')return W.trB-W.trS*top/12;
+  return W.seqB-W.seqS*top/11;}
+// Every hand-set number the Sharp bots use, in one place (so they can be tuned by self-play).
+// Tuned by self-play (vs. Sharp and mixed Sharp/Easy tables).
+const W={sgl:0.7,trB:0.741,trS:0.6,seqB:0.575,seqS:0.513,bomb:-0.658,
+  tempo:0.3,ptw:0.05,spend2:0.217,urg:0.35,urgLast:0.393,bombPen:0.5,bombPenS:0.12,endB:2.116,playMin:0.132,
+  lSize:0.063,lPts:0.022,lBoss:0.6,lEq:1.6,lSingle:1.051,lOver:0.068,lUnder:-0.067,thr:0.72};
+let MEMO=new Map();
+function dfs(c){
+  let r=0;while(r<13&&!c[r])r++;
+  if(r===13)return {cost:0,list:[]};
+  const key=c.join('');const hit=MEMO.get(key);if(hit)return hit;
+  let best=null;
+  const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
+    const tot=unitCost(combo.type,combo.top)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
+  const m0=c[r];
+  tryC({type:m0===1?'single':m0===2?'pair':m0===3?'triple':'bomb',top:r,lo:r,m:m0},[r],m0);
+  if(TUNE.split2&&r===12&&m0>=2&&m0<=3)tryC({type:'single',top:r,lo:r,m:1},[r],1); // keep a 2 as a lone control
+  if(r<=11)for(const [m,minL,type] of [[1,5,'straight'],[2,2,'pairs'],[3,2,'triples']]){
+    if(c[r]<m)continue;let L=0;while(r+L<=11&&c[r+L]>=m)L++;
+    for(let len=minL;len<=L;len++){const rs=[];for(let i=0;i<len;i++)rs.push(r+i);tryC({type,top:r+len-1,lo:r,m},rs,m);}}
+  if(MEMO.size>400000)MEMO.clear();
+  MEMO.set(key,best);return best;}
+function finalize(list){
+  list=list.map(x=>Object.assign({},x));
+  const pairs=list.filter(x=>x.type==='pair'&&x.top<=9).sort((a,b)=>a.top-b.top);
+  const used=new Set(),out=[];
+  const trips=list.filter(x=>x.type==='triple').sort((a,b)=>a.top-b.top);
+  if(!TUNE.noFH)for(const t of trips){const p=pairs.find(q=>!used.has(q));if(p){used.add(p);t.type='fullhouse';t.pair=p.top;}}
+  if(TUNE.fhBreak&&!TUNE.noFH){const bare=trips.filter(t=>t.type==='triple');
+    for(const run of list.filter(x=>x.type==='pairs'&&x.top<=9&&!used.has(x))){const L=run.top-run.lo+1;if(L>3||bare.length<L)continue;
+      used.add(run);for(let r=run.lo;r<=run.top;r++){const t=bare.shift();t.type='fullhouse';t.pair=r;}}}
+  for(const t of list.filter(x=>x.type==='triples')){const k=t.top-t.lo+1;const avail=pairs.filter(q=>!used.has(q));
+    if(avail.length>=k){t.type='fullhouses';t.pairsR=avail.slice(0,k).map(q=>{used.add(q);return q.top;});}}
+  for(const x of list)if(!used.has(x))out.push(x);
+  out.cost=out.reduce((a,x)=>a+unitCost(x.type,x.top),0);return out;}
+function needsOf(p){
+  if(p.type==='sflush')return null;
+  if(p.type==='single'||p.type==='pair'||p.type==='triple'||p.type==='bomb')return [[p.top,p.m]];
+  if(p.type==='fullhouse')return [[p.top,3],[p.pair,2]];
+  const nd=[];for(let r=p.lo;r<=p.top;r++)nd.push([r,p.m]);
+  if(p.type==='fullhouses')for(const r of p.pairsR){const e=nd.find(x=>x[0]===r);if(e)e[1]+=2;else nd.push([r,2]);}
+  return nd;}
+function makePlan(hand){
+  let best=finalize(dfs(countsOf(hand)).list);best.sf=null;
+  for(const run of sfRuns(hand)){
+    const cards=sfCards(hand,run.s,run.lo,run.hi),ids=new Set(cards.map(c=>c.id));
+    const rest=hand.filter(c=>!ids.has(c.id));const pl=finalize(dfs(countsOf(rest)).list);
+    const cost=pl.cost+unitCost('sflush');
+    if(cost<best.cost-0.3){pl.push({type:'sflush',top:run.hi,lo:run.lo,s:run.s,cards});pl.cost=cost;pl.sf=ids;best=pl;}}
+  return best;}
+const planCost=h=>h.length?makePlan(h).cost:-5;
+// A player committed to a grouping: the units still intact, plus a fresh plan for any loose cards.
+function fixedPlan(G,p){const F=G.fix&&G.fix[p];if(!F)return null;let pool=G.hands[p].slice();const out=[];
+  for(const u of F){if(u.type==='sflush'){if(u.cards.every(c=>pool.some(x=>x.id===c.id))){out.push(u);const ids=new Set(u.cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}continue;}
+    const cs=pick(pool,needsOf(u));if(cs){out.push(u);const ids=new Set(cs.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}}
+  if(pool.length)out.push(...finalize(dfs(countsOf(pool)).list));out.sf=null;return out;}
+const playSig=cs=>{const c=classify(cs);return (c&&c.type==='sflush'?'f'+c.suit:'')+cs.map(x=>x.r).sort((a,b)=>a-b).join(',');};
+function planToPlays(hand,plan,force3D){
+  // turn the plan into actual cards; each card can only be used once (straight flushes claim theirs first)
+  const avoid=plan.sf||new Set(),out=[];let pool=hand.slice();
+  const order=plan.map((p,i)=>i).sort((a,b)=>(plan[a].type==='sflush'?0:1)-(plan[b].type==='sflush'?0:1));
+  for(const i of order){const p=plan[i];
+    const cards=p.type==='sflush'?p.cards:pick(pool,needsOf(p),avoid,force3D);
+    if(!cards)continue;const ids=new Set(cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));
+    const cb=classify(cards);if(cb)out.push({i,cards,combo:cb,unit:p});}
+  return out.sort((a,b)=>a.i-b.i);}
+
+// ---- knowledge for bots ----
+// What a bot remembers. 'perfect' tracks every card; 'human' (the default) always tracks 2s and point cards (5, 10, K),
+// remembers aces, queens and jacks only some of the time, forgets other played cards once their trick is cleared,
+// and only knows an opponent's card count once it is down to 5 or fewer (the house rule).
+const recall=(p,c)=>{if(c.r===12||ptsR(c.r))return true;if(c.r===11||c.r===9||c.r===8)return ((c.id*31+p*17)%100)<50;return false;};
+function remembers(G,p,c){return G.memory==='perfect'||recall(p,c)||(G.trick.cards||[]).some(x=>x.id===c.id);}
+function unseenFor(G,p){const mine=new Set(G.hands[p].map(c=>c.id));return G.deck.filter(c=>!mine.has(c.id)&&!(G.playedIds[c.id]&&remembers(G,p,c)));}
+function visCount(G,p,q){const n=G.hands[q].length;if(G.memory==='perfect'||n<=5)return n;
+  if(TUNE.fuzzy)return n<=10?8:15; // a person can tell roughly: a handful left (6-10) or lots
+  return 12;}
+function liveFrac(G,p){if(!TUNE.passBomb||!G.trick.top)return 1;let n=0,live=0;
+  for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;n++;const a=G.trick.acts[q];live+=(a&&a.pass)?TUNE.passBomb:1;}return n?live/n:1;}
+function threat(G,p,combo){ // estimate how likely combo holds, from the cards p can't see
+  const opp=[];for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])opp.push(visCount(G,p,q));
+  if(!opp.length)return {k:0,bomb:false,wp:1};
+  const maxOpp=Math.max(...opp);
+  const U=unseenFor(G,p),u=countsOf(U);let k=0;
+  // chance that one particular opponent holds at least n of the u unseen copies of a rank
+  const sizes=opp,UN=Math.max(1,U.length),oppIds=[];for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])oppIds.push(q);
+  // lowest play of this exact kind each opponent has passed on this hand: they probably can't beat anything above it
+  const floor=q=>{let f=99;if(TUNE.infer)for(const x of G.passLog||[])if(x.p===q&&x.type===combo.type&&x.size===combo.size)f=Math.min(f,x.top);return f;};
+  const holdP=(u,n,r)=>{let all=1;oppIds.forEach((qq,j)=>{const sz=sizes[j],q=Math.min(1,sz/UN);let pr=0;for(let k=n;k<=u;k++){let c=1;for(let i=0;i<k;i++)c=c*(u-i)/(i+1);pr+=c*Math.pow(q,k)*Math.pow(1-q,u-k);}
+    if(r!==undefined&&r>floor(qq))pr*=TUNE.infer;all*=1-pr;});return 1-all;};
+  if(TUNE.hyper&&!combo.bomb&&combo.size<=maxOpp&&['single','pair','triple','fullhouse'].includes(combo.type)){
+    const U2=unseenFor(G,p),u=countsOf(U2),n=combo.type==='fullhouse'?3:combo.size;let hold=1;
+    for(let r=combo.top+1;r<13;r++)if(u[r]>=n)hold*=1-0.85*holdP(u[r],n,r)*(combo.type==='fullhouse'?0.9:1);
+    let bomb=false;if(maxOpp>=4){for(let r=0;r<13;r++)if(u[r]>=4&&holdP(u[r],4)>0.15){bomb=true;break;}}
+    return {k:0,bomb,wp:hold*(1-(bomb?0.1:0)*liveFrac(G,p))};}
+  if(!combo.bomb&&combo.size<=maxOpp){
+    const t=combo.type,n=combo.size;
+    if(t==='single'||t==='pair'||t==='triple'){for(let r=combo.top+1;r<13;r++)if(u[r]>=n)k+= u[r]>=n+1?1:0.7;}
+    else if(t==='pairs'||t==='triples'||t==='straight'){const m=t==='pairs'?2:t==='triples'?3:1,L=n/m;
+      for(let hi=combo.top+1;hi<=11;hi++){const s=hi-L+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<m){ok=false;break;}if(ok)k+=0.6;}}
+    else if(t==='fullhouse'){for(let tr=combo.top+1;tr<13;tr++)if(u[tr]>=3)k+=0.6;}
+    else if(t==='fullhouses'){for(let hi=combo.top+1;hi<=11;hi++){const s=hi-combo.k+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<3)ok=false;if(ok)k+=0.5;}}}
+  if(TUNE.infer&&k>0&&oppIds.every(q=>floor(q)<=combo.top))k*=0.4;
+  let bomb=false;
+  if(maxOpp>=4){for(let r=0;r<13;r++)if(u[r]>=4&&beats({type:'bomb',top:r,size:u[r],bomb:true},combo)){bomb=true;break;}
+    if(!bomb)for(const run of sfRuns(U))if(beats({type:'sflush',top:run.hi,size:run.hi-run.lo+1,bomb:true},combo)){bomb=true;break;}}
+  const m0=bomb?(combo.bomb?0.75:0.88):1;const wp=Math.pow(W.thr,k)*(1-(1-m0)*liveFrac(G,p));
+  return {k,bomb,wp};}
+
+// ---- hand evaluation (same as the practice panel): controls vs low plays, calibrated against the bots ----
+const HE={"R":{"fullhouse 3-7":[0.202,0.162],"6-card straight low":[0.475,0.568],"7+-card straight high":[0.728,0.701],"single 8-J":[0.149,0.067],"5-card straight low":[0.404,0.432],"single Q-A":[0.446,0.23],"2 consec pairs low (to 7)":[0.296,0.28],"fullhouse Q-A":[0.599,0.413],"fullhouse 2":[0.858,0.789],"bomb":[0.964,0.842],"7+-card straight low":[0.573,0.5],"5-card straight high":[0.678,0.658],"triple Q-A":[0.748,0.615],"2 consec triples":[0.745,0.747],"single 3-7":[0.031,0.018],"fullhouse 8-J":[0.356,0.262],"triple 3-7":[0.323,0.203],"3 consec pairs low (to 7)":[0.482,0.475],"2 consec pairs mid":[0.589,0.395],"2 consec pairs high (Q+)":[0.757,0.717],"6-card straight high":[0.719,0.678],"pair 2":[0.932,0.88],"consec full houses":[0.743,0.476],"pair Q-A":[0.614,0.387],"pair 8-J":[0.36,0.209],"single 2":[0.949,0.895],"pair 3-7":[0.127,0.055],"4 consec pairs low (to 7)":[0.715,0.5],"8 consec pairs high (Q+)":[0.5,0.5],"3 consec pairs mid":[0.683,0.534],"4 consec triples":[0.5,0.5],"3 consec pairs high (Q+)":[0.765,0.682],"triple 8-J":[0.632,0.397],"triple 2":[0.807,0.934],"4 consec pairs mid":[0.775,0.5],"3 consec triples":[0.815,0.5],"5 consec pairs low (to 7)":[0.762,0.5],"6 consec pairs mid":[0.5,0.5],"5 consec pairs high (Q+)":[0.5,0.5],"7 consec pairs mid":[0.5,0.5],"5 consec pairs mid":[0.5,0.5],"7 consec pairs high (Q+)":[0.5,0.5],"11 consec pairs high (Q+)":[0.5,0.5],"4 consec pairs high (Q+)":[0.72,0.644],"5 consec triples":[0.5,0.5],"6 consec pairs high (Q+)":[0.5,0.5],"8 consec pairs mid":[0.5,0.5],"7 consec triples":[0.5,0.5]},"Q":[-4.75,-2.83,-2.58,-2.42,-2.12,-1.82,-1.75,-1.68,-1.62,-1.58,-1.53,-1.46,-1.42,-1.32,-1.22,-1,-0.93,-0.87,-0.82,-0.79,-0.76,-0.74,-0.71,-0.68,-0.65,-0.62,-0.6,-0.58,-0.56,-0.53,-0.48,-0.44,-0.42,-0.36,-0.28,-0.16,-0.08,0,0.04,0.06,0.1,0.11,0.14,0.18,0.2,0.22,0.24,0.25,0.27,0.29,0.31,0.34,0.36,0.38,0.4,0.42,0.45,0.49,0.54,0.58,0.65,0.76,0.86,0.92,0.96,1,1.04,1.06,1.09,1.11,1.14,1.16,1.19,1.21,1.24,1.25,1.28,1.3,1.34,1.38,1.42,1.45,1.54,1.67,1.8,1.88,1.93,1.99,2.04,2.07,2.11,2.14,2.2,2.26,2.34,2.57,2.82,2.94,3.07,3.36,4.92],"fit":[-1.0,0.468]};
+function heKind(x){const t=x.type,L=x.top-(x.lo??x.top)+1,band=r=>r<=4?'3-7':r<=8?'8-J':r<=11?'Q-A':'2';
+  if(t==='bomb'||t==='sflush')return 'bomb';
+  if(t==='single'||t==='pair'||t==='triple'||t==='fullhouse')return t+' '+band(x.top);
+  if(t==='pairs')return L+' consec pairs '+(x.top<=4?'low (to 7)':x.top<=8?'mid':'high (Q+)');
+  if(t==='triples')return L+' consec triples';if(t==='fullhouses')return 'consec full houses';
+  return (L>=7?'7+':L)+'-card straight '+(x.top<=7?'low':'high');}
+function heScore(pl,leading){let ctl=0,low=0;for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6)ctl+=rt[1];if(rt[0]<0.4)low++;}return {ctl,low,sc:ctl-low+(leading?0.8:0)};}
+const heCallP=sc=>1/(1+Math.exp(-(HE.fit[0]+HE.fit[1]*sc))); // chance of going out first if you call (fitted on hands that called)
+
+
+// Richer calling model (fitted on ~9,000 called hands): controls, low plays, leading, bombs, 2s, aces, loose low cards, plays
+const CALLW=[-0.0523,0.3286,-0.1838,0.5894,-0.0936,0.0634,0.0539,-0.1731,0.043,-0.0816,-0.1589];
+function callFeatures(hand,leading){const pl=makePlan(hand),sc=heScore(pl,leading),c=countsOf(hand);
+  const bombs=pl.filter(x=>x.type==='bomb'||x.type==='sflush').length,nonbomb=pl.length-bombs;
+  return [1,sc.ctl,sc.low,leading?1:0,bombs,c[12],c[11],pl.filter(x=>x.type==='single'&&x.top<=7).length,pl.filter(x=>x.type==='pair'&&x.top<=7).length,nonbomb,Math.max(0,nonbomb-bombs-1)];}
+function callChance(hand,leading){const x=callFeatures(hand,leading);return 1/(1+Math.exp(-x.reduce((a,v,i)=>a+v*CALLW[i],0)));}
+// Playout estimate for one specific hand: call it, play the hand out k times against random opponents (Sharp bots everywhere).
+function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  const S={n:0,first:0};S.step=k=>{for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+    let o=0;const H=cloneG(base);H.hands=base.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+    if(!H.called[p])doCall(H,p);let guard=0;while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call&&q!==p)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+    S.n++;if(H.result&&H.result.first===p)S.first++;}};return S;}
+
+// ---- bot decisions ----
+function minOppCards(G,p){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));return m;}
+function botLead(G,p,level){
+  const hand=G.hands[p];const force=G.firstLead&&G.need3D;
+  if(level!=='easy'&&denyWin(G,p)&&hand.length>1){ // lead a lone low card and keep the rest
+    const lo=hand.slice().sort((a,b)=>a.r-b.r)[0];return [lo];}
+  const whole=classify(hand);if(whole&&!(force&&!hand.some(is3D)))return hand.slice();
+  const plan=fixedPlan(G,p)||makePlan(hand);let plays=planToPlays(hand,plan,force);
+  if(force){plays=plays.filter(x=>x.cards.some(is3D));if(!plays.length)return [hand.find(is3D)];}
+  if(level==='easy'){plays.sort((a,b)=>(a.combo.bomb-b.combo.bomb)||a.combo.top-b.combo.top||b.cards.length-a.cards.length);
+    return (RNG()<0.8?plays[0]:plays[Math.floor(RNG()*Math.min(3,plays.length))]).cards;}
+  for(const x of plays)x.th=threat(G,p,x.combo);
+  const minO=minOppCards(G,p);
+  const boss=plays.filter(x=>x.th.wp>0.97),weak=plays.filter(x=>x.th.wp<=0.97&&!x.combo.bomb);
+  if(!force&&boss.length&&weak.length<=1&&plays.length>1){
+    boss.sort((a,b)=>a.combo.bomb-b.combo.bomb||b.cards.length-a.cards.length);return boss[0].cards;}
+  let best=null,bs=1e9;
+  for(const x of plays){const c=x.combo;
+    let s=c.top/12-W.lSize*(c.size-1)+ptsOf(x.cards)*W.lPts;
+    if(x.th.wp>0.97)s+=W.lBoss;if(c.bomb)s+=3;
+    if(c.size===minO)s+=W.lEq*(1-x.th.wp); // someone could go out over it
+    if(minO<=2&&c.type==='single'&&x.th.wp<0.9)s+=W.lSingle*(1-c.top/12);
+    // shape: an opponent with k cards can't answer a lead bigger than k (except with a bomb, which needs 4+ cards)
+    for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const k=visCount(G,p,q);if(k>5)continue;
+      if(c.size>k&&(k<4||c.bomb))s-=W.lOver;else if(c.size<k)s+=W.lUnder*(1-x.th.wp);
+      if(TUNE.seat&&c.size===k)s+=(q===nextActive(G,p)?1:-0.4)*TUNE.seat*W.lEq*(1-x.th.wp);}
+    if(s<bs){bs=s;best=x;}}
+  return best.cards;}
+// game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
+const TUNE={fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+function ctx(G,p){
+  const outN=G.out.filter(Boolean).length,duel=outN===1&&!G.out[p];
+  const stake=G.captured[p]+ptsOf(G.hands[p]); // what I hand over if I finish last
+  let RM=TUNE.race+stake/TUNE.pile,PW=1;
+  if(duel){RM=1+stake/TUNE.duelDiv;PW=TUNE.duelPts;}
+  const tg=G.target||1000;let rival=-1;
+  for(let q=0;q<G.n;q++)if(q!==p&&G.scores[q]>=tg-TUNE.threat&&G.scores[q]>G.scores[p]&&(rival<0||G.scores[q]>G.scores[rival]))rival=q;
+  return {RM,PW,duel,rival};}
+// End of a game: in the two-player finish, if my going out second hands the game to the player who went out first
+// (their haul = the last player's pile), but finishing last myself would not, stay back so the game goes on.
+function denyWin(G,p){if(!TUNE.deny||G.out[p]||G.outOrder.length!==1)return false;
+  const L=G.outOrder[0],q=[0,1,2].find(x=>x!==p&&x!==L&&!G.out[x]);if(q===undefined)return false;
+  const tg=G.target||1000,cw=G.callWin??50,cl=G.callLose??50;
+  const callAdj=x=>G.called[x]?(x===L?cw:-cl):0;
+  const pile=x=>G.captured[x]+ptsOf(G.hands[x]);
+  const final=(lastP)=>{const s=G.scores.slice();for(let x=0;x<3;x++)s[x]+=callAdj(x);
+    s[L]+=G.captured[L]+pile(lastP);const sec=lastP===p?q:p;s[sec]+=G.captured[sec];return s;};
+  const wins=(s,x)=>s[x]>=tg&&s[x]===Math.max(...s);
+  const ifMe2nd=final(q),ifMeLast=final(p);
+  if(wins(ifMe2nd,p))return false;              // going out second wins it for me: go
+  if(wins(ifMe2nd,L)&&!wins(ifMeLast,L)&&!(ifMeLast.some(x=>x>=tg)))return true;
+  if(!TUNE.balance)return false;
+  // otherwise compare my chance of winning the game after each outcome (scores relative to how much they can still swing)
+  const eq=s=>{if(s.some(x=>x>=tg)){const m=Math.max(...s);return s[p]===m&&s[p]>=tg?1:0;}
+    const left=Math.max(1,(tg-Math.max(...s))/50),T=45*Math.sqrt(left);const ex=s.map(x=>Math.exp(x/T));return ex[p]/ex.reduce((a,b)=>a+b,0);};
+  return eq(ifMeLast)>eq(ifMe2nd)+TUNE.balance;}
+function botFollow(G,p,level){
+  if(level!=='easy'&&denyWin(G,p))return null; // let the other player go out second
+  const hand=G.hands[p],top=G.trick.top;
+  const avoid=(makePlan(hand).sf)||new Set();
+  let cands=genBeats(hand,top,avoid);
+  const fp=fixedPlan(G,p);if(fp){const ok=new Set(planToPlays(hand,fp,false).map(x=>playSig(x.cards)));cands=cands.filter(x=>ok.has(playSig(x.cards)));}
+  if(!cands.length)return null;
+  const go=cands.find(x=>x.cards.length===hand.length);
+  if(go&&TUNE.waitBomb&&go.combo.bomb&&level!=='easy'){
+    // Only a bomb left: we can go out whenever we like, so wait for points unless someone could go out first.
+    let danger=false;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q]&&visCount(G,p,q)<=TUNE.waitDanger)danger=true;
+    const t=G.trick,active=G.out.filter(x=>!x).length,need=G.out[t.last]?active:active-1;
+    const lastChance=t.passes>=need-1; // if we pass now, the trick ends
+    if(danger)return go.cards;
+    if(lastChance&&t.points>=TUNE.waitMin)return go.cards;
+    return null;}
+  if(go)return go.cards;
+  const table=G.trick.points;
+  if(level==='easy'){const nb=cands.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top);
+    if(nb.length&&RNG()<0.75)return nb[0].cards;
+    if(!nb.length&&table>=30)return cands[0].cards;return null;}
+  const base=planCost(hand),minO=minOppCards(G,p),C=ctx(G,p);
+  // if whoever played last has gone out and we lead next once everyone passes, winning the trick buys no tempo
+  const freeLead=G.out[G.trick.last]&&nextActive(G,G.trick.last)===p;
+  const lastCards=G.out[G.trick.last]?0:visCount(G,p,G.trick.last);
+  let best=null,bv=W.playMin;
+  const seen=new Set();
+  for(const x of cands){
+    const key=x.cards.map(c=>c.id).sort().join(',');if(seen.has(key))continue;seen.add(key);
+    const rest=hand.filter(c=>!x.cards.includes(c));
+    const rp=makePlan(rest);const progress=base-rp.cost;
+    const th=threat(G,p,x.combo),wp=th.wp,cp=ptsOf(x.cards);
+    let v=progress*C.RM+wp*((table+cp)*W.ptw*C.PW+W.tempo*C.RM)-(1-wp)*cp*W.ptw*C.PW;
+    if(x.combo.top>=11&&!x.combo.bomb&&hand.length>8&&table<10)v-=W.spend2;
+    if(TUNE.twoCost&&!x.combo.bomb&&hand.length>8&&table<15)v-=TUNE.twoCost*x.cards.filter(c=>c.r===12).length; // 2s are future controls
+    if(minO<=3)v+=wp*(4-minO)*W.urg*C.RM;
+    if(TUNE.seat){const nx=nextActive(G,p);if(nx!==G.trick.last){const k=visCount(G,p,nx);if(k<=3)v+=TUNE.seat*wp*(4-k)*W.urg*C.RM;}}
+    if(lastCards&&lastCards<=3)v+=W.urgLast*(4-lastCards)*wp*C.RM;
+    if(x.combo.bomb&&rest.length>6&&!C.duel&&!(TUNE.bombUrg&&minO<=TUNE.bombUrg))v-=W.bombPen+W.bombPenS*x.combo.size;
+    if(TUNE.bombRun&&x.combo.bomb){ // run-out: enough bombs left to retake control before each remaining play
+      const nb=rp.filter(u=>u.type==='bomb'||u.type==='sflush').length,other=rp.length-nb;if(other>=1&&other<=nb+1)v+=TUNE.bombRun*wp;}
+    if(TUNE.duelBomb&&x.combo.bomb&&C.duel&&rest.length>3)v-=TUNE.duelBomb*(W.bombPen+W.bombPenS*x.combo.size); // still a lost control in the finish
+    if(TUNE.freeLead&&freeLead)v-=W.tempo*C.RM*wp; // passing already hands us the lead
+    if(C.rival>=0&&G.trick.last===C.rival)v+=TUNE.block*wp;
+    if(rp.length===1&&wp>0.9)v+=W.endB;
+    if(G.called.some((c,q)=>c&&q!==p&&!G.out[q]))v+=0.15*wp;
+    if(TUNE.callerBlock&&G.called[G.trick.last]&&G.trick.last!==p&&!G.out[G.trick.last])v+=TUNE.callerBlock*wp; // stop a caller winning the lead
+    if(TUNE.debug)console.log('   cand',x.cards.map(c=>RN[c.r]).join(''),'v',v.toFixed(3),'progress',progress.toFixed(3),'wp',wp.toFixed(2),'restCost',rp.cost.toFixed(2),'base',base.toFixed(2));
+    if(v>bv){bv=v;best=x;}}
+  return best?best.cards:null;}
+function botCall(G,p,level){
+  if(level==='easy')return false;
+  const pl=makePlan(G.hands[p]);
+  // loose low cards: singles/pairs of 10 or lower that don't fit a run or full house. The best single predictor.
+  const loose=pl.filter(x=>(x.type==='single'||x.type==='pair')&&x.top<=7).length;
+  const leading=G.turn===p&&G.firstLead;
+  // leading first (holding the 3♦ before any play) is worth about a third of a play
+  const lead=G.turn===p&&G.firstLead?0.3:0;
+  let thr=G.callThreshold;const tg=G.target||1000,others=G.scores.filter((s,q)=>q!==p),top=Math.max(...others);
+  if(top>=tg-250&&G.scores[p]<top-150)thr+=TUNE.callBehind;   // far behind late: gamble
+  if(G.scores[p]>=tg-250&&G.scores[p]>top)thr-=TUNE.callAhead; // ahead late: protect the lead
+  if(TUNE.evalCall){
+    const p0=TUNE.callModel===2?callChance(G.hands[p],leading):heCallP(heScore(pl,leading).sc);const cw=G.callWin??50,cl=G.callLose??50;let need=cl/(cw+cl)+(TUNE.callP-0.5)+(level==='medium'?0.05:0); // break-even follows the stakes
+    if(top>=tg-250&&G.scores[p]<top-150)need-=0.08;   // far behind late: gamble
+    if(G.scores[p]>=tg-250&&G.scores[p]>top)need+=0.05; // ahead late: protect the lead
+    return p0>=need;}
+  if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
+  return pl.cost-lead<thr;}
+function botAct(G,p){const lv=G.levels[p];
+  const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
+  // Medium: thinks like Sharp most of the time, but sometimes just makes the simple, obvious play
+  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);return {call,cards:S.best()};}
+  const how=lv==='medium'?(RNG()<TUNE.medMix?'easy':'sharp'):lv;
+  const cards=G.trick.top?botFollow(G,p,how):botLead(G,p,how);
+  return {call,cards};}
+// ---- Expert: Monte Carlo search over guessed deals, Sharp bots play every seat in the playouts ----
+function cloneG(G){const t=G.trick;
+  return Object.assign({},G,{hands:G.hands.map(h=>h.slice()),playedIds:Object.assign({},G.playedIds),captured:G.captured.slice(),
+    capCards:G.capCards.map(x=>x.slice()),out:G.out.slice(),outOrder:G.outOrder.slice(),called:G.called.slice(),hasPlayed:G.hasPlayed.slice(),
+    hasPassed:(G.hasPassed||[]).slice(),scores:G.scores.slice(),log:[],passLog:(G.passLog||[]).slice(),history:[],memory:'perfect',
+    levels:G.levels.map(()=>'sharp'),trick:Object.assign({},t,{acts:t.acts.slice(),cards:t.cards.slice(),plays:(t.plays||[]).slice()})});}
+function expertCands(G,p){
+  const hand=G.hands[p],out=[],seen=new Set();
+  const add=cs=>{if(!cs)return;const k=cs.map(c=>c.r+'.'+(c.s)).sort().join(',');const k2=classify(cs);const sig=k2?k2.type+':'+cs.map(c=>c.r).sort((a,b)=>a-b).join(',')+(k2.type==='sflush'?':'+k2.suit:''):k;if(seen.has(sig))return;seen.add(sig);out.push(cs);};
+  const sharp=G.trick.top?botFollow(G,p,'sharp'):botLead(G,p,'sharp');
+  if(G.trick.top){add(sharp);const c=genBeats(hand,G.trick.top,makePlan(hand).sf||new Set());
+    const nb=c.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top),bb=c.filter(x=>x.combo.bomb).sort((a,b)=>a.combo.size-b.combo.size||a.combo.top-b.combo.top);
+    for(const x of nb.slice(0,10))add(x.cards);for(const x of bb.slice(0,4))add(x.cards);out.push(null);} // null = pass
+  else{add(sharp);const force=G.firstLead&&G.need3D;for(const x of planToPlays(hand,makePlan(hand),force))if(!force||x.cards.some(is3D))add(x.cards);
+    if(!force){const b=byRank(hand);for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r][0]]);}}
+  return {cands:out,sharp};}
+function expertSearch(G,p){
+  const {cands,sharp}=expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
+  const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
+  const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  S.step=k=>{if(cands.length<2)return;
+    for(let it=0;it<k;it++){ // one guessed deal, every candidate played out on it (same deal for all = fairer comparison)
+      const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+      let o=0;const guess=G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+      cands.forEach((cs,ci)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());
+        if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
+        while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+        const r=H.result?H.result.rows[p]:null,v=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);S.tot[ci]+=v;S.n[ci]++;S.last[ci]=v;});
+      if(si0>=0)cands.forEach((c,ci)=>{const d=S.last[ci]-S.last[si0];S.dsum[ci]+=d;S.dsq[ci]+=d*d;});
+      S.done++;}};
+  // uncertainty of (option minus Sharp's choice), from the paired results
+  S.se=i=>{const n=S.done;if(n<2||si0<0)return 99;const m=S.dsum[i]/n;return Math.sqrt(Math.max(0,S.dsq[i]/n-m*m)/n);};
+  S.sharpIdx=si0;
+  S.best=()=>{if(cands.length<2)return cands.length?cands[0]:null;let bi=0,bv=-1e9;cands.forEach((c,i)=>{const v=S.tot[i]/Math.max(1,S.n[i]);if(v>bv){bv=v;bi=i;}});
+    // near-ties go to Sharp's choice: playouts can't tell them apart, and Sharp's habits break ties sensibly
+    const si=si0;if(si>=0&&bv-S.tot[si]/Math.max(1,S.n[si])<Math.max(TUNE.xTie,TUNE.xSE*S.se(bi)))return cands[si];return cands[bi];};
+  return S;}
+// Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
+const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
+  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}]];
+function planVariants(hand){const out=[],seen=new Set();
+  for(const [name,t,w] of ARR_VARIANTS){const ot={},ow={};for(const k in t){ot[k]=TUNE[k];TUNE[k]=t[k];}for(const k in w){ow[k]=W[k];W[k]=w[k];}MEMO=new Map();
+    let pl;try{pl=makePlan(hand);}finally{Object.assign(TUNE,ot);Object.assign(W,ow);MEMO=new Map();}
+    const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
+    const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
+    out.push({name,plan:pl,plays});}
+  return out;}
+function arrangeSearch(G,p){const V=planVariants(G.hands[p]);G=cloneG(G);const S={V,tot:V.map(()=>0),n:V.map(()=>0),done:0};
+  const mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  S.step=k=>{if(V.length<2)return;for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+    let o=0;const guess=G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+    V.forEach((v,vi)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());H.fix={[p]:v.plan.slice()};let guard=0;
+      while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
+      const r=H.result?H.result.rows[p]:null;S.tot[vi]+=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);S.n[vi]++;});S.done++;}};
+  S.ranked=()=>V.map((v,i)=>({name:v.name,plays:v.plays,avg:S.tot[i]/Math.max(1,S.n[i])})).sort((a,b)=>b.avg-a.avg);
+  return S;}
+function hintFor(G,p){return G.trick.top?botFollow(G,p,'sharp'):botLead(G,p,'sharp');}
+
+// ---- game state (plain JSON) ----
+function newGame(opts){
+  const G={n:3,names:opts.names||['You','Ruby','Jasper'],levels:opts.levels||['human','sharp','sharp'],
+    target:opts.target||1000,memory:opts.memory||'human',rule3D:opts.rule3D===true,callThreshold:opts.callThreshold??0.5,
+    scores:[0,0,0],handNo:0,history:[],phase:'idle'};
+  return G;}
+function dealHand(G){
+  MEMO=new Map();
+  G.deck=shuffle(makeDeck());G.hands=[];for(let i=0;i<G.n;i++)G.hands.push(sortCards(G.deck.slice(i*26,i*26+26)));
+  G.deck=sortCards(G.deck.slice());
+  G.playedIds={};G.captured=Array(G.n).fill(0);G.capCards=Array.from({length:G.n},()=>[]);G.out=Array(G.n).fill(false);G.outOrder=[];
+  G.passLog=[];G.called=Array(G.n).fill(false);G.hasPlayed=Array(G.n).fill(false);G.hasPassed=Array(G.n).fill(false);
+  G.handNo++;const d3=G.hands.findIndex(h=>h.some(is3D));
+  G.turn=(G.handNo>1&&G.nextLead!=null)?G.nextLead:d3;G.need3D=G.rule3D&&G.turn===d3&&!(G.handNo>1&&G.nextLead!=null);G.firstLead=true;
+  G.trick={top:null,last:-1,passes:0,points:0,acts:Array(G.n).fill(null),cards:[]};
+  G.log=[];G.phase='play';G.result=null;return G;}
+function nextActive(G,p){for(let i=1;i<=G.n;i++){const q=(p+i)%G.n;if(!G.out[q])return q;}return -1;}
+function legal(G,p,cards){
+  if(G.phase!=='play'||G.turn!==p)return {ok:false,why:'Not your turn'};
+  const cb=classify(cards);if(!cb)return {ok:false,why:'Not a valid hand'};
+  if(G.firstLead&&G.need3D&&!cards.some(is3D))return {ok:false,why:'First play must include the 3♦',combo:cb};
+  if(G.trick.top&&!beats(cb,G.trick.top))return {ok:false,why:'Needs '+typeReq(G.trick.top),combo:cb};
+  return {ok:true,combo:cb};}
+function doCall(G,p){if(G.hasPlayed[p]||(G.hasPassed&&G.hasPassed[p])||G.called[p]||G.phase!=='play')return false;G.called[p]=true;G.log.push({p,t:'call'});return true;}
+function doPlay(G,p,cards){
+  const L=legal(G,p,cards);if(!L.ok)throw new Error(L.why);
+  const ids=new Set(cards.map(c=>c.id));
+  G.hands[p]=G.hands[p].filter(c=>!ids.has(c.id));for(const c of cards)G.playedIds[c.id]=1;
+  G.firstLead=false;G.hasPlayed[p]=true;
+  const t=G.trick;t.top=L.combo;t.last=p;t.passes=0;t.points+=ptsOf(cards);t.acts[p]={cards:sortCards(cards.slice()),combo:L.combo};t.cards.push(...cards);t.plays=(t.plays||[]).concat([{p,cards:sortCards(cards.slice()),d:describe(L.combo)}]);
+  G.log.push({p,t:'play',cards:sortCards(cards.slice()),d:describe(L.combo)});
+  if(!G.hands[p].length){G.out[p]=true;G.outOrder.push(p);G.log.push({p,t:'out',place:G.outOrder.length});
+    if(G.out.filter(x=>!x).length<=1)return endHand(G);}
+  G.turn=nextActive(G,p);return {ev:'play'};}
+function doPass(G,p){
+  if(G.phase!=='play'||G.turn!==p||!G.trick.top)throw new Error('Cannot pass');
+  const t=G.trick;t.passes++;if(G.hasPassed)G.hasPassed[p]=true;
+  if(t.top&&!t.top.bomb)(G.passLog=G.passLog||[]).push({p,type:t.top.type,size:t.top.size,top:t.top.top});t.acts[p]={pass:true};G.log.push({p,t:'pass'});
+  const active=G.out.filter(x=>!x).length,need=G.out[t.last]?active:active-1;
+  if(t.passes>=need){const w=t.last;G.captured[w]+=t.points;G.capCards[w].push(...t.cards.filter(c=>ptsR(c.r)));
+    G.log.push({p:w,t:'win',pts:t.points});
+    const lead=G.out[w]?nextActive(G,w):w;
+    const done={ev:'trick',winner:w,pts:t.points};
+    G.trick={top:null,last:-1,passes:0,points:0,acts:Array(G.n).fill(null),cards:[]};G.turn=lead;return done;}
+  G.turn=nextActive(G,p);return {ev:'pass'};}
+function endHand(G){
+  const t=G.trick;G.captured[t.last]+=t.points;G.capCards[t.last].push(...t.cards.filter(c=>ptsR(c.r))); // the unfinished trick goes to whoever played last
+  const first=G.outOrder[0],last=G.out.findIndex(x=>!x);
+  const left=ptsOf(G.hands[last]);
+  const rows=[];for(let p=0;p<G.n;p++){
+    const r={p,captured:G.captured[p],place:G.outOrder.indexOf(p)+1||G.n,transfer:0,call:0};
+    if(p===first)r.transfer=G.captured[last]+left;if(p===last){r.transfer=-G.captured[last];r.left=left;}
+    if(G.called[p])r.call=p===first?(G.callWin??50):-(G.callLose??50);
+    r.total=r.captured+r.transfer+r.call;rows.push(r);}
+  for(const r of rows)G.scores[r.p]+=r.total;
+  G.result={rows,first,last};G.nextLead=first;G.history.push(rows.map(r=>r.total));
+  G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
+  G.log.push({t:'end'});return {ev:'end'};}
+
+if(typeof module!=='undefined')module.exports={denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+  newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
+  get MEMO(){return MEMO;}};
