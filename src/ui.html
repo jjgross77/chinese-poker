@@ -135,6 +135,7 @@ button.blabel:hover:not(:disabled){background:#ffb27a}
 .prev{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;opacity:.85}
 .prev .won{padding-left:0}.prev .won .card{margin-left:3px}.prev .won.ov{padding-left:18px}.prev .won.ov .card{margin-left:-18px}
 .pg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.endtrick{justify-content:flex-start;opacity:1;margin-bottom:6px}.endtrick .pg{color:inherit;font-size:13px;font-weight:500}
 .won{display:flex;padding-left:12px}
 .won .card{margin-left:-12px}
 .won.ov{padding-left:18px}.won.ov .card{margin-left:-18px}
@@ -349,7 +350,7 @@ function finishBot(p,a){
 function after(ev,snap){
   if(ev.ev==='trick'){flash={w:ev.winner,pts:ev.pts,top:snap.top,acts:snap.acts,last:snap.last,plays:snap.plays};
     render();timer=setTimeout(()=>{flash=null;render();schedule();},Math.max(900,delay()*1.4));return;}
-  if(ev.ev==='end'){render();timer=setTimeout(showEnd,900);return;}
+  if(ev.ev==='end'){render();timer=setTimeout(showEnd,Math.max(1800,delay()*2));return;}
   render();schedule();}
 
 function selCards(){return G.hands[0].filter(c=>sel.has(c.id));}
@@ -376,6 +377,8 @@ function render(){
   // centre
   let ch='';
   if(flash){ch=earlier(flash.plays,1)+pileOpen(lastCards(flash.last))+(flash.top?lastCards(flash.last).map(c=>cardHTML(c,'med')).join(''):'')+'</div><div class="ctitle">'+esc(nm(flash.w))+(flash.w===0?' take':' takes')+' the trick <span class="chip">+'+flash.pts+'</span></div>';}
+  else if(G.phase!=='play'&&G.trick.top){const t=G.trick,o=G.outOrder[G.outOrder.length-1];
+    ch=earlier(t.plays,1)+pileOpen(lastCards(t.last))+lastCards(t.last).map(c=>cardHTML(c,'med')).join('')+'</div><div class="ctitle">'+(o===0?'You go':esc(nm(o))+' goes')+' out with '+esc(describe(t.top).replace(/^./,c=>c.toLowerCase()))+'<small>Hand over</small></div>';}
   else if(G.phase!=='play'){ch='<div class="ctitle">Hand over</div>';}
   else if(G.trick.top){const t=G.trick;ch=earlier(t.plays,1)+pileOpen(lastCards(t.last))+lastCards(t.last).map(c=>cardHTML(c,'med')).join('')+'</div><div class="ctitle">'+esc(describe(t.top))+'<small>played by '+esc(nm(t.last))+'</small></div>'+(t.points?'<span class="chip">'+t.points+' pts on the table</span>':'');}
   else{ch='<div class="ctitle">'+(G.turn===0?'Your lead':esc(nm(G.turn))+' leads')+(G.firstLead&&G.need3D?'<small>The first play must include the 3♦</small>':G.firstLead&&G.handNo>1?'<small>'+(G.turn===0?'You':esc(nm(G.turn)))+' went out first last hand</small>':G.firstLead?'<small>'+(G.turn===0?'You hold':esc(nm(G.turn))+' holds')+' the 3♦</small>':'<small>Any hand type can start a trick</small>')+'</div>';}
@@ -415,9 +418,9 @@ function render(){
   if(showH)setHTML(hl,hu.html+(canCallNow&&!S.practice?'<span class="hintcall">Calling: '+callBit()+'</span>':'')+(hu.det?'<details><summary>Details</summary>'+hu.det+'</details>':''));
   if(S.practice){if(!G.eval0)G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead);const e=G.eval0;
     const tag=e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%';
-    setHTML(hv,'<div class="hrow"><span><span class="lbl">Hand</span><span class="sbar"><i style="width:'+Math.max(3,101-e.top)+'%"></i></span><b>'+tag+'</b></span>'+
+    setHTML(hv,'<div class="hrow"><span><span class="lbl" title="How many points this hand tends to score">Points outlook</span><span class="sbar"><i style="width:'+Math.max(3,101-e.top)+'%"></i></span><b>'+tag+'</b></span>'+
       '<span><span class="lbl">Call it?</span>'+callBit()+'</span></div>'+
-      '<details><summary>Details</summary>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · score '+e.sc.toFixed(1)+
+      '<details><summary>Details</summary>Points outlook ranks the hand by the points it tends to score. Calling only pays if you go out <i>first</i>, a harder test: a hand with plenty of controls can score well without being favoured to win the race.<br>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · score '+e.sc.toFixed(1)+
       '<br>Controls (plays that usually win the trick): '+esc(e.C.join(' · ')||'none')+'<br>Low plays (usually lose the lead): '+esc(e.L.join(' · ')||'none')+
       '<br>Call estimate: '+(G.callSimRes&&G.callSimRes.n?G.callSimRes.n+' playouts of this hand with you calling':'quick estimate from the hand')+
       ' · break-even is 50% · now '+makePlan(G.hands[0]).length+' plays left</details>');}
@@ -459,7 +462,7 @@ function setHTML(el,h){if(el._h===h)return;const d=el.querySelector('details'),o
 // Yes / Close / No for calling; settles once the background playouts finish
 function callBit(){const r=G.callSimHand===G.handNo?G.callSimRes:null;if(r&&!r.done)return '<span class="est">estimating…</span>';
   const e=G.eval0||(G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead)),p=callPct(e);
-  return '<span class="rec '+(p>=53?'y':p>=50?'c':'n')+'">'+(p>=53?'Yes':p>=50?'Close':'No')+'</span> <span class="lbl">'+p+'% to go out first</span>';}
+  return '<span class="rec '+(p>=53?'y':p>=50?'c':'n')+'">'+(p>=53?'Yes':p>=50?'Close':'No')+'</span> <span class="lbl">'+p+'% to go out first (calling needs 50%)</span>';}
 function callPct(ev){const sim=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;return Math.round((sim?sim.first/sim.n:ev.call)*100);}
 function callAdvice(ev){const sim=G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;const p=callPct(ev);return p>=53?'worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':p>=50?'a small edge if you call (~'+p+'%'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':'not worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')';}
 function findBombs(hand){
@@ -583,7 +586,8 @@ function recapHTML(){
     items.push('<li><b>'+who(t.w)+'</b> '+(t.w===0?'took':'took')+' <b>'+t.pts+'</b> with '+esc(win.d.toLowerCase().startsWith('bomb')?win.d:win.d)+(prev&&prev.p!==t.w?', over '+(prev.p===0?'your':who(prev.p)+'\u2019s')+' '+esc(prev.d):'')+(t.open?' (last trick of the hand)':'')+'</li>');}
   for(const t of tricks)for(const x of t.plays)if(/^Bomb|straight flush/.test(x.d)&&!big.some(b=>b===t&&b.plays[b.plays.length-1]===x))
     items.push('<li><b>'+who(x.p)+'</b> bombed: '+esc(x.d)+(t.w===x.p?', winning '+t.pts+' points':', but '+who(t.w)+' won the trick')+'</li>');
-  return items.length?'<h3>How the hand went</h3><ul class="recap">'+items.join('')+'</ul>':'';}
+  const ft=G.trick&&G.trick.plays&&G.trick.plays.length?'<h3>Final trick</h3><div class="prev endtrick">'+G.trick.plays.map(x=>'<div class="pg"><span>'+(x.p===0?'You':esc(nm(x.p)))+'</span><div class="won">'+x.cards.map(c=>cardHTML(c,'mini')).join('')+'</div></div>').join('')+'</div>':'';
+  return ft+(items.length?'<h3>How the hand went</h3><ul class="recap">'+items.join('')+'</ul>':'');}
 function closeAll(){for(const m of document.querySelectorAll('.modal'))m.classList.remove('open');}
 
 // events
