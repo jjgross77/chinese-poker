@@ -900,9 +900,9 @@ function render(){
   $('mywon').innerHTML=G.capCards[0].length?'<span class="meta">Your points</span>'+wonRow(0):'';
   const ma=T.acts[0];
   $('status').className='status '+cls;$('status').innerHTML=st+mine+(ma&&!my?(ma.pass?' <span class="pass">You passed</span>':''):'');
-  $('bPlay').disabled=!(my&&cs.length&&legal(G,0,cs).ok);
-  $('bPass').disabled=!(my&&G.trick.top);$('bPass').classList.toggle('must',!canPlay);$('hand').classList.toggle('nolegal',!canPlay);
-  $('bHint').disabled=!my||busy;$('bArrange').disabled=busy;$('bClear').disabled=!cs.length;$('bGroup').disabled=!cs.length;
+  $('bPlay').disabled=!(my&&cs.length&&legal(G,0,cs).ok)||hintPend===hintKey();
+  $('bPass').disabled=!(my&&G.trick.top)||hintPend===hintKey();$('bPass').classList.toggle('must',!canPlay);$('hand').classList.toggle('nolegal',!canPlay);
+  $('bHint').disabled=!my||busy||hintPend===hintKey();$('bArrange').disabled=busy;$('bClear').disabled=!cs.length;$('bGroup').disabled=!cs.length;
   const canCall=G.phase==='play'&&!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];
   $('bCall').disabled=!canCall;$('bCall').hidden=!canCall&&!G.called[0];$('bCall').classList.toggle('called',!!G.called[0]);
   $('bCall').innerHTML=G.called[0]?'Called it':'Call it <small>±'+(G.callWin??50)+'</small>';$('bCall').title='Bet '+(G.callWin??50)+' points that you go out first';
@@ -1148,8 +1148,8 @@ $('hand').addEventListener('dblclick',e=>{const c=e.target.closest('.card');if(!
 $('hand').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){const c=e.target.closest('.card');if(c){e.preventDefault();const id=+c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render();const n=$('hand').querySelector('[data-id="'+id+'"]');n&&n.focus();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('.modal.open')){if(!$('mEnd').classList.contains('open'))closeAll();}else{sel.clear();render();}}});
 $('bClear').onclick=()=>{sel.clear();render();};
-$('bPlay').onclick=()=>{const cs=selCards();if(!legal(G,0,cs).ok)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'play',used:false};after(doPlay(G,0,cs),snap);};
-$('bPass').onclick=()=>{if(G.turn!==0||!G.trick.top)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'pass',used:false};after(doPass(G,0),snap);};
+$('bPlay').onclick=()=>{const cs=selCards();if(hintPend===hintKey()||!legal(G,0,cs).ok)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'play',used:false};after(doPlay(G,0,cs),snap);};
+$('bPass').onclick=()=>{if(hintPend===hintKey()||G.turn!==0||!G.trick.top)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'pass',used:false};after(doPass(G,0),snap);};
 function alignToMine(cards){const cb=classify(cards);if(!cb||cb.type==='sflush')return cards;
   const pos={};G.order0.forEach((id,i)=>pos[id]=i);const hand=G.hands[0],need={};for(const c of cards)need[c.r]=(need[c.r]||0)+1;
   const span=cs=>{const p=cs.map(c=>pos[c.id]);return Math.max(...p)-Math.min(...p);};
@@ -1161,27 +1161,25 @@ function alignToMine(cards){const cb=classify(cards);if(!cb||cb.type==='sflush')
 const pname=c=>c?describe(classify(c)):'pass';
 const psig=c=>c?playSig(c):'pass';
 function selectPlay(c){const h=c?alignToMine(c):null;sel.clear();if(h)for(const x of h)sel.add(x.id);return h;}
-let hintRun=0;
-$('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play')return;
-  const run=++hintRun,k0=hintKey(),G0=G,h0=hintFor(G,0),shown=selectPlay(h0),selSig=()=>[...sel].sort((a,b)=>a-b).join();
-  const sel0=selSig(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-  G.hintUI={key:k0,html:'<b>Hint:</b> '+esc(cap(pname(shown)))+' <span class="chk">· Expert is checking…</span>'};
+let hintRun=0,hintPend=null;
+$('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKey())return;
+  const run=++hintRun,k0=hintKey(),G0=G,h0=hintFor(G,0),selSig=()=>[...sel].sort((a,b)=>a-b).join();
+  const sel0=selSig(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1);hintPend=k0;
+  G.hintUI={key:k0,html:'<span class="chk">Hint: thinking…</span>'};
   const canCallH=!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];if(canCallH&&G.callSimHand!==G.handNo)startCallSim();render();
   const X=expertSearch(G,0),t0=performance.now();
-  const go=()=>{if(run!==hintRun||G!==G0||hintKey()!==k0)return;X.step(1);
+  const go=()=>{if(run!==hintRun||G!==G0||hintKey()!==k0){if(hintPend===k0)hintPend=null;return;}X.step(1);
     if(performance.now()-t0<1300&&X.done<400){setTimeout(go,0);return;}
-    const best=X.best(),v=i=>X.tot[i]/Math.max(1,X.n[i]);
+    const best=X.cands.length?X.best():h0,v=i=>X.tot[i]/Math.max(1,X.n[i]);
     const opts=X.cands.map((c,i)=>({c,v:v(i)})).sort((a,b)=>b.v-a.v);
     const det=X.cands.length<2?'':'Expected score this hand over '+X.done+' guessed deals: '+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+(o.v>=0?'+':'')+o.v.toFixed(0)).join(' · ')+
-      '. Expert only overrides Sharp when the gap is clearly bigger than the noise.';
-    let html;
-    if(X.cands.length<2||psig(best)===psig(h0))html='<b>Hint:</b> '+esc(cap(pname(shown)))+' <span class="ok">✓ Expert agrees</span>';
-    else{const bi=X.cands.indexOf(best),hi=X.cands.findIndex(c=>psig(c)===psig(h0)),gap=Math.round(v(bi)-(hi>=0?v(hi):v(X.sharpIdx)));
-      const untouched=selSig()===sel0;let used=null;if(untouched)used=selectPlay(best);
-      html='<b>Expert prefers:</b> '+esc(cap(pname(used||best)))+' <span class="alt">· about '+Math.max(1,gap)+' points better than '+esc(pname(shown))+'</span>'+
-        (untouched?'':'<button class="use" id="huse">Use it</button>');
-      G.hintBest=best;}
-    G.hintUI={key:k0,html,det};render();};
+      '. Expert starts from Sharp\u2019s choice and only switches when the gap is clearly bigger than the noise.';
+    // only change the selection if you haven't changed it yourself while the hint was thinking
+    const untouched=selSig()===sel0,shown=untouched?selectPlay(best):(best?alignToMine(best):null);G.hintBest=best;
+    let note='';if(X.cands.length>=2&&psig(best)!==psig(h0)){const bi=X.cands.indexOf(best),hi=X.cands.findIndex(c=>psig(c)===psig(h0));
+      if(hi>=0)note=' <span class="lbl">· about '+Math.max(1,Math.round(v(bi)-v(hi)))+' points better than Sharp\u2019s '+esc(pname(h0))+'</span>';}
+    const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
+    hintPend=null;G.hintUI={key:k0,html,det};render();};
   setTimeout(go,0);};
 $('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
 $('bCall').onclick=()=>{$('cwin').textContent='+'+(G.callWin??50);$('close').textContent='−'+(G.callLose??50);$('mCall').classList.add('open');};
