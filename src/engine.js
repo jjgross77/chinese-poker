@@ -108,8 +108,9 @@ function genBeats(hand,top,avoid){
   return res;}
 
 // ---- planning: split a hand into combos, minimising cost ----
-function unitCost(type,top){
-  if(type==='bomb'||type==='sflush')return W.bomb;
+function unitCost(type,top,m){
+  if(type==='bomb')return W.bomb-(TUNE.bombBig||0)*Math.max(0,(m||4)-4); // a fifth or sixth card makes a bomb much harder to beat
+  if(type==='sflush')return W.bomb;
   if(type==='single'&&top===12)return TUNE.two1;
   if(type==='pair')return (1-W.sgl*top/12)*TUNE.pairMul;
   if(type==='single'||type==='pair')return 1-W.sgl*top/12;
@@ -124,10 +125,10 @@ let MEMO=new Map();
 function dfs(c){
   let r=0;while(r<13&&!c[r])r++;
   if(r===13)return {cost:0,list:[]};
-  const key=c.join('');const hit=MEMO.get(key);if(hit)return hit;
+  const key=c.join('')+(TUNE.bombBig?'|'+TUNE.bombBig:'');const hit=MEMO.get(key);if(hit)return hit;
   let best=null;
   const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
-    const tot=unitCost(combo.type,combo.top)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
+    const tot=unitCost(combo.type,combo.top,combo.m)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
   const m0=c[r];
   tryC({type:m0===1?'single':m0===2?'pair':m0===3?'triple':'bomb',top:r,lo:r,m:m0},[r],m0);
   if(TUNE.split2&&r===12&&m0>=2&&m0<=3)tryC({type:'single',top:r,lo:r,m:1},[r],1); // keep a 2 as a lone control
@@ -145,10 +146,11 @@ function finalize(list){
   if(TUNE.fhBreak&&!TUNE.noFH){const bare=trips.filter(t=>t.type==='triple');
     for(const run of list.filter(x=>x.type==='pairs'&&x.top<=9&&!used.has(x))){const L=run.top-run.lo+1;if(L>3||bare.length<L)continue;
       used.add(run);for(let r=run.lo;r<=run.top;r++){const t=bare.shift();t.type='fullhouse';t.pair=r;}}}
-  for(const t of list.filter(x=>x.type==='triples')){const k=t.top-t.lo+1;const avail=pairs.filter(q=>!used.has(q));
+  const pairsHi=list.filter(x=>x.type==='pair'&&x.top>9&&x.top<=(TUNE.fhsTop??9)).sort((a,b)=>a.top-b.top);
+  for(const t of list.filter(x=>x.type==='triples')){const k=t.top-t.lo+1;let avail=pairs.filter(q=>!used.has(q));if(avail.length<k)avail=avail.concat(pairsHi.filter(q=>!used.has(q)));
     if(avail.length>=k){t.type='fullhouses';t.pairsR=avail.slice(0,k).map(q=>{used.add(q);return q.top;});}}
   for(const x of list)if(!used.has(x))out.push(x);
-  out.cost=out.reduce((a,x)=>a+unitCost(x.type,x.top),0);return out;}
+  out.cost=out.reduce((a,x)=>a+unitCost(x.type,x.top,x.m),0);return out;}
 function needsOf(p){
   if(p.type==='sflush')return null;
   if(p.type==='single'||p.type==='pair'||p.type==='triple'||p.type==='bomb')return [[p.top,p.m]];
@@ -283,7 +285,7 @@ function botLead(G,p,level){
     if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 function ctx(G,p){
   const outN=G.out.filter(Boolean).length,duel=outN===1&&!G.out[p];
   const stake=G.captured[p]+ptsOf(G.hands[p]); // what I hand over if I finish last
@@ -424,7 +426,7 @@ function expertSearch(G,p){
   return S;}
 // Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
 const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
-  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}]];
+  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}],['bigger bombs kept',{bombBig:0.6},{}]];
 function planVariants(hand){const out=[],seen=new Set();
   for(const [name,t,w] of ARR_VARIANTS){const ot={},ow={};for(const k in t){ot[k]=TUNE[k];TUNE[k]=t[k];}for(const k in w){ow[k]=W[k];W[k]=w[k];}MEMO=new Map();
     let pl;try{pl=makePlan(hand);}finally{Object.assign(TUNE,ot);Object.assign(W,ow);MEMO=new Map();}
