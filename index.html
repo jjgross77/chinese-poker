@@ -1109,8 +1109,12 @@ function histSummary(){const H=loadHist().hands;if(!H.length)return '';const L={
     '<div class="tw"><table><thead><tr><th>Player</th><th>Hands</th><th>vs expected</th></tr></thead><tbody><tr><td>You</td><td>'+you.n+'</td><td class="tot">'+f(you.d/you.n)+' <span class="lbl">± '+(43/Math.sqrt(you.n)).toFixed(1)+'</span></td></tr>'+
     Object.keys(bots).map(k=>'<tr><td>'+L[k]+' bots</td><td>'+bots[k].n+'</td><td>'+f(bots[k].d/bots[k].n)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<p class="note">You went out first in '+Math.round(100*you.first/you.n)+'% of hands and last in '+Math.round(100*you.last/you.n)+'% (a third each would be average).</p>';}
-function downloadHist(){const H=loadHist(),b=new Blob([JSON.stringify(H)],{type:'application/json'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(b);a.download='chinese-poker-history-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+// On the Claude page, files go through its save capability; elsewhere (GitHub Pages, the standalone file) a normal download link works.
+let DL=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});
+function downloadHist(){const H=loadHist(),name='chinese-poker-history-'+new Date().toISOString().slice(0,10)+'.json';
+  if(DL){DL.save({filename:name,data:JSON.stringify(H)}).then(()=>toast('Saved '+name)).catch(()=>toast('Download cancelled'));return;}
+  const b=new Blob([JSON.stringify(H)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 function showRecords(){const r=loadRec(),L={easy:'Easy',medium:'Medium',sharp:'Sharp',expert:'Expert'};
   const rows=r.list.map((x,i)=>'<tr><td>'+(i+1)+'</td><td class="tot">'+x.you+'</td><td>'+['Won','2nd','3rd'][x.place-1]+'</td><td>'+esc(x.names[0])+' '+x.opp[0]+' ('+L[x.lv[0]]+') · '+esc(x.names[1])+' '+x.opp[1]+' ('+L[x.lv[1]]+')</td><td>'+x.target+'</td><td>'+x.d+'</td></tr>').join('');
   $('recBox').innerHTML='<h2>Records</h2><p class="note">Kept in this browser on this device.</p>'+
