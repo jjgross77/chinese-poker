@@ -232,6 +232,12 @@ function heKind(x){const t=x.type,L=x.top-(x.lo??x.top)+1,band=r=>r<=4?'3-7':r<=
   if(t==='triples')return L+' consec triples';if(t==='fullhouses')return 'consec full houses';
   return (L>=7?'7+':L)+'-card straight '+(x.top<=7?'low':'high');}
 function heScore(pl,leading){let ctl=0,low=0;for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6)ctl+=rt[1];if(rt[0]<0.4)low++;}return {ctl,low,sc:ctl-low+(leading?0.8:0)};}
+// Point cards add value beyond the hand's structure (fitted on 1,900 hands replayed 30-60 times each):
+// about 0.11 points of expected score per point held loose, and 0.24 per point inside a bomb of 5s, 10s or Ks
+// (a point bomb usually wins its own trick). Returned in heScore units (7.45 points of score per unit).
+const PT0=6.302,PTQ=[-3.429, -2.839, -2.603, -2.334, -2.122, -2.001, -1.91, -1.832, -1.756, -1.677, -1.604, -1.516, -1.42, -1.319, -1.222, -1.15, -1.086, -1.037, -0.992, -0.946, -0.906, -0.859, -0.829, -0.785, -0.75, -0.71, -0.671, -0.623, -0.57, -0.522, -0.473, -0.417, -0.358, -0.302, -0.247, -0.2, -0.157, -0.119, -0.083, -0.05, -0.019, 0.009, 0.036, 0.061, 0.094, 0.125, 0.152, 0.18, 0.214, 0.242, 0.274, 0.31, 0.345, 0.384, 0.431, 0.477, 0.529, 0.58, 0.632, 0.684, 0.733, 0.782, 0.82, 0.858, 0.894, 0.93, 0.958, 0.988, 1.017, 1.046, 1.08, 1.111, 1.145, 1.179, 1.218, 1.255, 1.302, 1.35, 1.405, 1.467, 1.529, 1.598, 1.668, 1.735, 1.801, 1.854, 1.903, 1.954, 2.004, 2.063, 2.122, 2.194, 2.279, 2.383, 2.515, 2.655, 2.792, 2.932, 3.11, 3.429, 4.041];
+function ptAdj(hand,pl){const pv=r=>r===2?5:(r===7||r===10)?10:0;let all=0,bp=0;for(const c of hand)all+=pv(c.r);for(const x of pl)if(x.type==='bomb')bp+=pv(x.top)*x.m;
+  return {all,bp,adj:(0.107*(all-bp)+0.241*bp-PT0)/7.45};}
 const heCallP=sc=>1/(1+Math.exp(-(HE.fit[0]+HE.fit[1]*sc))); // chance of going out first if you call (fitted on hands that called)
 
 
@@ -393,7 +399,7 @@ function expertCands(G,p){
     const nb=c.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top),bb=c.filter(x=>x.combo.bomb).sort((a,b)=>a.combo.size-b.combo.size||a.combo.top-b.combo.top);
     for(const x of nb.slice(0,10))add(x.cards);for(const x of bb.slice(0,4))add(x.cards);out.push(null);} // null = pass
   else{add(sharp);const force=G.firstLead&&G.need3D;for(const x of planToPlays(hand,makePlan(hand),force))if(!force||x.cards.some(is3D))add(x.cards);
-    if(!force){const b=byRank(hand);for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r][0]]);}}
+    if(!force){const b=byRank(hand),sf=makePlan(hand).sf||new Set(),loose=c=>!(sf.has(c.id)||sf.has(c));for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r].find(loose)||b[r][0]]);}}
   return {cands:out,sharp};}
 function expertSearch(G,p){
   const {cands,sharp}=expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
@@ -496,6 +502,6 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};

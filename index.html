@@ -540,6 +540,12 @@ function heKind(x){const t=x.type,L=x.top-(x.lo??x.top)+1,band=r=>r<=4?'3-7':r<=
   if(t==='triples')return L+' consec triples';if(t==='fullhouses')return 'consec full houses';
   return (L>=7?'7+':L)+'-card straight '+(x.top<=7?'low':'high');}
 function heScore(pl,leading){let ctl=0,low=0;for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6)ctl+=rt[1];if(rt[0]<0.4)low++;}return {ctl,low,sc:ctl-low+(leading?0.8:0)};}
+// Point cards add value beyond the hand's structure (fitted on 1,900 hands replayed 30-60 times each):
+// about 0.11 points of expected score per point held loose, and 0.24 per point inside a bomb of 5s, 10s or Ks
+// (a point bomb usually wins its own trick). Returned in heScore units (7.45 points of score per unit).
+const PT0=6.302,PTQ=[-3.429, -2.839, -2.603, -2.334, -2.122, -2.001, -1.91, -1.832, -1.756, -1.677, -1.604, -1.516, -1.42, -1.319, -1.222, -1.15, -1.086, -1.037, -0.992, -0.946, -0.906, -0.859, -0.829, -0.785, -0.75, -0.71, -0.671, -0.623, -0.57, -0.522, -0.473, -0.417, -0.358, -0.302, -0.247, -0.2, -0.157, -0.119, -0.083, -0.05, -0.019, 0.009, 0.036, 0.061, 0.094, 0.125, 0.152, 0.18, 0.214, 0.242, 0.274, 0.31, 0.345, 0.384, 0.431, 0.477, 0.529, 0.58, 0.632, 0.684, 0.733, 0.782, 0.82, 0.858, 0.894, 0.93, 0.958, 0.988, 1.017, 1.046, 1.08, 1.111, 1.145, 1.179, 1.218, 1.255, 1.302, 1.35, 1.405, 1.467, 1.529, 1.598, 1.668, 1.735, 1.801, 1.854, 1.903, 1.954, 2.004, 2.063, 2.122, 2.194, 2.279, 2.383, 2.515, 2.655, 2.792, 2.932, 3.11, 3.429, 4.041];
+function ptAdj(hand,pl){const pv=r=>r===2?5:(r===7||r===10)?10:0;let all=0,bp=0;for(const c of hand)all+=pv(c.r);for(const x of pl)if(x.type==='bomb')bp+=pv(x.top)*x.m;
+  return {all,bp,adj:(0.107*(all-bp)+0.241*bp-PT0)/7.45};}
 const heCallP=sc=>1/(1+Math.exp(-(HE.fit[0]+HE.fit[1]*sc))); // chance of going out first if you call (fitted on hands that called)
 
 
@@ -701,7 +707,7 @@ function expertCands(G,p){
     const nb=c.filter(x=>!x.combo.bomb).sort((a,b)=>a.combo.top-b.combo.top),bb=c.filter(x=>x.combo.bomb).sort((a,b)=>a.combo.size-b.combo.size||a.combo.top-b.combo.top);
     for(const x of nb.slice(0,10))add(x.cards);for(const x of bb.slice(0,4))add(x.cards);out.push(null);} // null = pass
   else{add(sharp);const force=G.firstLead&&G.need3D;for(const x of planToPlays(hand,makePlan(hand),force))if(!force||x.cards.some(is3D))add(x.cards);
-    if(!force){const b=byRank(hand);for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r][0]]);}}
+    if(!force){const b=byRank(hand),sf=makePlan(hand).sf||new Set(),loose=c=>!(sf.has(c.id)||sf.has(c));for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r].find(loose)||b[r][0]]);}}
   return {cands:out,sharp};}
 function expertSearch(G,p){
   const {cands,sharp}=expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
@@ -804,7 +810,7 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};
 
@@ -934,7 +940,7 @@ function render(){
     const tag=e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%';
     setHTML(hv,'<div class="hrow"><span><span class="lbl" title="How many points this hand tends to score">Points outlook</span><span class="sbar"><i style="width:'+Math.max(3,101-e.top)+'%"></i></span><b>'+tag+'</b></span>'+
       '<span><span class="lbl">Call it?</span>'+callBit()+'</span></div>'+
-      '<details><summary>Details</summary>Points outlook ranks the hand by the points it tends to score. Calling only pays if you go out <i>first</i>, a harder test: a hand with plenty of controls can score well without being favoured to win the race.<br>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · score '+e.sc.toFixed(1)+
+      '<details><summary>Details</summary>Points outlook ranks the hand by the points it tends to score. Calling only pays if you go out <i>first</i>, a harder test: a hand with plenty of controls can score well without being favoured to win the race.<br>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · point cards '+e.pts+(e.bp?' ('+e.bp+' in bombs)':'')+' ('+(e.padj>=0?'+':'')+e.padj.toFixed(1)+') · score '+e.sc.toFixed(1)+
       '<br>Controls (plays that usually win the trick): '+esc(e.C.join(' · ')||'none')+'<br>Low plays (usually lose the lead): '+esc(e.L.join(' · ')||'none')+
       '<br>Call estimate: '+(G.callSimRes&&G.callSimRes.n?G.callSimRes.n+' playouts of this hand with you calling':'quick estimate from the hand')+
       ' · break-even is 50% · now '+makePlan(G.hands[0]).length+' plays left</details>');}
@@ -968,9 +974,9 @@ function heName(x){const r=k=>RN[k],rep=(k,m)=>Array(m).fill(r(k)).join('');
     case 'fullhouses':{const a=[];for(let k=x.lo;k<=x.top;k++)a.push(rep(k,3));return a.join(' ')+' + '+x.pairsR.map(k=>rep(k,2)).join(' ');}}return '';}
 function handEval(hand,leading){const pl=makePlan(hand);let ctl=0,low=0;const C=[],L=[];
   for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6){ctl+=rt[1];C.push(heName(x));}if(rt[0]<0.4){low++;L.push(heName(x));}}
-  const sc=ctl-low+(leading?0.8:0);let i=0;while(i<HE.Q.length&&HE.Q[i]<=sc)i++;
+  const pa=ptAdj(hand,pl),sc=ctl-low+(leading?0.8:0)+pa.adj;let i=0;while(i<PTQ.length&&PTQ[i]<=sc)i++;
   const top=Math.max(1,101-i),p=callChance(hand,leading);
-  return {plays:pl.length,ctl,low,sc,top,call:p,C,L,leading};}
+  return {plays:pl.length,ctl,low,sc,top,call:p,C,L,leading,pts:pa.all,bp:pa.bp,padj:pa.adj};}
 function hintKey(){return G.turn+':'+G.log.length;}
 function setHTML(el,h){if(el._h===h)return;const d=el.querySelector('details'),op=d&&d.open;el._h=h;el.innerHTML=h;const d2=el.querySelector('details');if(d2&&op)d2.open=true;}
 // Yes / Close / No for calling; settles once the background playouts finish
@@ -1168,12 +1174,14 @@ $('bClear').onclick=()=>{sel.clear();render();};
 $('bPlay').onclick=()=>{const cs=selCards();if(hintPend===hintKey()||!legal(G,0,cs).ok)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'play',used:false};after(doPlay(G,0,cs),snap);};
 $('bPass').onclick=()=>{if(hintPend===hintKey()||G.turn!==0||!G.trick.top)return;sel.clear();const snap=JSON.parse(JSON.stringify(G.trick));lastAct={p:0,kind:'pass',used:false};after(doPass(G,0),snap);};
 function alignToMine(cards){const cb=classify(cards);if(!cb||cb.type==='sflush')return cards;
+  // match the suggested play to your own cards: never pull a card out of a bomb if a loose card of that rank will do, then keep it close to your grouping
   const pos={};G.order0.forEach((id,i)=>pos[id]=i);const hand=G.hands[0],need={};for(const c of cards)need[c.r]=(need[c.r]||0)+1;
-  const span=cs=>{const p=cs.map(c=>pos[c.id]);return Math.max(...p)-Math.min(...p);};
-  let best=cards,bs=span(cards);
+  const inB=cb.bomb?new Set():(S.bombs?findBombs(hand).used:new Set());
+  const cost=cs=>{const p=cs.map(c=>pos[c.id]??0);return cs.filter(c=>inB.has(c.id)).length*1000+Math.max(...p)-Math.min(...p);};
+  let best=cards,bs=cost(cards);
   for(const a of hand.filter(c=>need[c.r])){const ch=[];
-    for(const r in need)ch.push(...hand.filter(c=>c.r===+r).sort((x,y)=>Math.abs(pos[x.id]-pos[a.id])-Math.abs(pos[y.id]-pos[a.id])).slice(0,need[r]));
-    const c2=classify(ch);if(c2&&c2.type===cb.type&&span(ch)<bs){bs=span(ch);best=ch;}}
+    for(const r in need)ch.push(...hand.filter(c=>c.r===+r).sort((x,y)=>(inB.has(x.id)-inB.has(y.id))||Math.abs(pos[x.id]-pos[a.id])-Math.abs(pos[y.id]-pos[a.id])).slice(0,need[r]));
+    const c2=classify(ch);if(c2&&c2.type===cb.type&&cost(ch)<bs){bs=cost(ch);best=ch;}}
   return best;}
 const pname=c=>c?describe(classify(c)):'pass';
 const psig=c=>c?playSig(c):'pass';
