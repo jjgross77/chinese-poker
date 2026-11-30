@@ -285,7 +285,7 @@ function botLead(G,p,level){
     if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:0.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 function ctx(G,p){
   const outN=G.out.filter(Boolean).length,duel=outN===1&&!G.out[p];
   const stake=G.captured[p]+ptsOf(G.hands[p]); // what I hand over if I finish last
@@ -383,7 +383,10 @@ function botCall(G,p,level){
 function botAct(G,p){const lv=G.levels[p];
   const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
   // Medium: thinks like Sharp most of the time, but sometimes just makes the simple, obvious play
-  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);return {call,cards:S.best()};}
+  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);const b=S.best();
+    // the best of many noisy options looks better than it is: re-check it against Sharp's choice on fresh deals
+    if(b===S.sharp||!TUNE.xConfirm)return {call,cards:b};
+    const C=expertSearch(G,p,{cands:[S.sharp,b],sharp:S.sharp});C.step(TUNE.xDeals);return {call,cards:C.best()};}
   const how=lv==='medium'?(RNG()<TUNE.medMix?'easy':'sharp'):lv;
   const cards=G.trick.top?botFollow(G,p,how):botLead(G,p,how);
   return {call,cards};}
@@ -403,8 +406,8 @@ function expertCands(G,p){
   else{add(sharp);const force=G.firstLead&&G.need3D;for(const x of planToPlays(hand,makePlan(hand),force))if(!force||x.cards.some(is3D))add(x.cards);
     if(!force){const b=byRank(hand),sf=makePlan(hand).sf||new Set(),loose=c=>!(sf.has(c.id)||sf.has(c));for(const r of [0,1,2,10,11,12])if(b[r].length)add([b[r].find(loose)||b[r][0]]);}}
   return {cands:out,sharp};}
-function expertSearch(G,p){
-  const {cands,sharp}=expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
+function expertSearch(G,p,only){
+  const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
   const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
   const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
   S.step=k=>{if(cands.length<2)return;

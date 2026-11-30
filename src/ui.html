@@ -344,12 +344,19 @@ function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
     const G0=G,call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,'sharp');
-    const S=expertSearch(G,p),t0=performance.now(),budget=Math.max(700,delay()+300);
-    const go=()=>{if(G!==G0||G.turn!==p||G.phase!=='play')return;S.step(1);
-      if(S.done<TUNE.xDeals*2&&performance.now()-t0<budget){timer=setTimeout(go,0);return;}
-      finishBot(p,{call,cards:S.best()});};
-    go();return;}
+    const k0=G.log.length;expertPick(G,p,Math.max(700,delay()+300),TUNE.xDeals*2,()=>G===G0&&G.turn===p&&G.phase==='play'&&G.log.length===k0,r=>finishBot(p,{call,cards:r.best}),f=>timer=setTimeout(f,0));
+    return;}
   finishBot(p,botAct(G,p));}
+// Expert in two steps: search all options, then, if it wants to overrule Sharp, re-check just those two on fresh deals.
+// (The best of many noisy options always looks better than it is; the fresh check gives an honest margin.)
+function expertPick(G,p,budget,maxDeals,alive,done,later){const X=expertSearch(G,p),t0=performance.now();let C=null,t1=0;
+  const go=()=>{if(!alive())return;
+    if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
+      const b=X.best();if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
+      C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp});t1=performance.now();later(go);return;}
+    C.step(1);if(C.done<maxDeals*2&&performance.now()-t1<budget*0.5){later(go);return;}
+    done({best:C.best(),X,C});};
+  later(go);}
 function finishBot(p,a){
   if(a.call)doCall(G,p);
   const snap=JSON.parse(JSON.stringify(G.trick));
@@ -697,20 +704,16 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
   const sel0=selSig(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1);hintPend=k0;
   G.hintUI={key:k0,html:'<span class="chk">Hint: thinking…</span>'};
   const canCallH=!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];if(canCallH&&G.callSimHand!==G.handNo)startCallSim();render();
-  const X=expertSearch(G,0),t0=performance.now();
-  const go=()=>{if(run!==hintRun||G!==G0||hintKey()!==k0){if(hintPend===k0)hintPend=null;return;}X.step(1);
-    if(performance.now()-t0<1300&&X.done<400){setTimeout(go,0);return;}
-    const best=X.cands.length?X.best():h0,v=i=>X.tot[i]/Math.max(1,X.n[i]);
-    const opts=X.cands.map((c,i)=>({c,v:v(i)})).sort((a,b)=>b.v-a.v);
-    const det=X.cands.length<2?'':'Expected score this hand over '+X.done+' guessed deals: '+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+(o.v>=0?'+':'')+o.v.toFixed(0)).join(' · ')+
-      '. Expert starts from Sharp\u2019s choice and only switches when the gap is clearly bigger than the noise.';
+  expertPick(G,0,2000,400,()=>run===hintRun&&G===G0&&hintKey()===k0,({best,X,C})=>{
+    const v=(S,i)=>S.tot[i]/Math.max(1,S.n[i]);
+    const opts=X.cands.map((c,i)=>({c,v:v(X,i)})).sort((a,b)=>b.v-a.v);
+    let det=X.cands.length<2?'':'Expected score this hand over '+X.done+' guessed deals: '+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+(o.v>=0?'+':'')+o.v.toFixed(0)).join(' · ')+'.';
+    if(C)det+=' Expert then re-checked '+esc(pname(C.cands[1]))+' against Sharp\u2019s '+esc(pname(C.cands[0]))+' on '+C.done+' fresh deals: '+(v(C,1)-v(C,0)>=0?'+':'')+(v(C,1)-v(C,0)).toFixed(0)+' (±'+C.se(1).toFixed(0)+'), '+(best===C.cands[1]?'so it switched':'not clearly better, so it kept Sharp\u2019s play')+'.';
     // only change the selection if you haven't changed it yourself while the hint was thinking
     const untouched=selSig()===sel0,shown=untouched?selectPlay(best):(best?alignToMine(best):null);G.hintBest=best;
-    let note='';if(X.cands.length>=2&&psig(best)!==psig(h0)){const bi=X.cands.indexOf(best),hi=X.cands.findIndex(c=>psig(c)===psig(h0));
-      if(hi>=0)note=' <span class="lbl">· about '+Math.max(1,Math.round(v(bi)-v(hi)))+' points better than Sharp\u2019s '+esc(pname(h0))+'</span>';}
+    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than Sharp\u2019s '+esc(pname(h0))+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
-    hintPend=null;G.hintUI={key:k0,html,det};render();};
-  setTimeout(go,0);};
+    hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
 $('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
 $('bCall').onclick=()=>{$('cwin').textContent='+'+(G.callWin??50);$('close').textContent='−'+(G.callLose??50);$('mCall').classList.add('open');};
 $('cNo').onclick=closeAll;$('cYes').onclick=()=>{doCall(G,0);closeAll();render();};
