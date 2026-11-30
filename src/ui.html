@@ -577,6 +577,15 @@ function showRecords(){const r=loadRec(),L={easy:'Easy',medium:'Medium',sharp:'S
     '<div class="row"><button id="recReset">Reset records</button><button id="recDone" class="go">Back to the table</button></div>';
   $('mRec').classList.add('open');$('recDone').onclick=closeAll;
   $('recReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.armed){saveRec({v:1,games:0,wins:0,streak:0,best:0,bestHand:null,calls:0,callsWon:0,list:[]});showRecords();}else{b.dataset.armed=1;b.textContent='Tap again to erase all records';}};}
+// Practice mode: how strong each starting hand was, and how each player did against that expectation
+function startHTML(){const R=G.result,plays=G.log.filter(e=>e.t==='play'),lead=plays.length?plays[0].p:-1;
+  if(G.calibHand!==G.handNo){G.calibHand=G.handNo;G.calib=G.calib||[0,0,0];G.calibN=(G.calibN||0)+1;}
+  const rows=[0,1,2].map(p=>{const h=plays.filter(e=>e.p===p).flatMap(e=>e.cards).concat(G.hands[p]),e=handEval(h,p===lead);
+    const exp=Math.round(50+7.45*e.sc),r=R.rows.find(x=>x.p===p),got=r.total-r.call,d=got-exp;
+    if(G.calibDone!==G.handNo+':'+p){G.calibDone=G.handNo+':'+p;G.calib[p]+=d;}
+    return '<tr><td>'+esc(nm(p))+'</td><td>'+(e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%')+'</td><td>'+Math.round(100*e.call)+'%</td><td>'+exp+'</td><td>'+got+'</td><td class="tot">'+(d>=0?'+':'')+d+'</td><td>'+(G.calib[p]>=0?'+':'')+G.calib[p]+'</td></tr>';}).join('');
+  return '<h3>Starting hands</h3><div class="tw"><table><thead><tr><th>Player</th><th>Points outlook</th><th>Go out first</th><th>Expected</th><th>Scored</th><th>vs expected</th><th>Game so far</th></tr></thead><tbody>'+rows+
+    '</tbody></table></div><p class="note">Expected is the average score for a hand like this when Sharp bots play every seat; Scored leaves out Call it. A single hand swings about ±40 either way, so judge by the running total ('+G.calibN+' hand'+(G.calibN>1?'s':'')+' so far) rather than one hand.</p>';}
 function showEnd(){
   const R=G.result,first=R.first,last=R.last;
   const rows=R.rows.map(r=>'<tr><td>'+esc(nm(r.p))+'</td><td>'+['1st','2nd','3rd'][r.place-1]+'</td><td>'+r.captured+'</td><td>'+(r.transfer?(r.transfer>0?'+':'')+r.transfer:'–')+'</td><td>'+(r.call?(r.call>0?'+':'')+r.call:'–')+'</td><td class="tot">'+(r.total>0?'+':'')+r.total+'</td><td class="tot">'+G.scores[r.p]+'</td></tr>').join('');
@@ -586,6 +595,7 @@ function showEnd(){
   const over=G.phase==='over';let head='Hand '+G.handNo+' scored';
   if(over){const mx=Math.max(...G.scores),w=G.scores.map((s,p)=>s===mx?p:-1).filter(p=>p>=0);head=w.length>1?'A tie at '+mx+'!':(w[0]===0?'You win, ':esc(nm(w[0]))+' wins, ')+mx+' to '+G.scores.filter((s,p)=>p!==w[0]).join(' and ');}
   $('endBox').innerHTML='<h2>'+head+'</h2><p class="note">'+note+'</p>'+recapHTML()+'<div class="tw"><table><thead><tr><th>Player</th><th>Out</th><th>Tricks</th><th>Handover</th><th>Call</th><th>Hand</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    (S.practice?startHTML():'')+
     (G.outOrder.length&&R.rows[last]?'<h3>'+(last===0?'You were':esc(nm(last))+' was')+' left holding</h3>'+miniRow(G.hands[last]):'')+
     '<div class="row">'+(over?'<button id="eNew" class="go">New game</button>':'<button id="eNext" class="go">Deal next hand</button>')+'</div>';
   $('mEnd').classList.add('open');
