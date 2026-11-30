@@ -996,7 +996,7 @@ function setHTML(el,h){if(el._h===h)return;const d=el.querySelector('details'),o
 // Yes / Close / No for calling; settles once the background playouts finish
 function callBit(){const r=G.callSimHand===G.handNo?G.callSimRes:null;if(r&&!r.done)return '<span class="est">estimating…</span>';
   const e=(G.eval0&&G.eval0.padj!==undefined?G.eval0:(G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead))),p=callPct(e);
-  return '<span class="rec '+(p>=53?'y':p>=50?'c':'n')+'">'+(p>=53?'Yes':p>=50?'Close':'No')+'</span> <span class="lbl">'+p+'% to go out first (calling needs 50%)</span>';}
+  return '<span class="rec '+(p>=53?'y':p>=50?'c':'n')+'">'+(p>=53?'Yes':p>=50?'Close':'No')+'</span> <span class="lbl">'+p+'% to go out first</span>';}
 function callPct(ev){const sim=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;return Math.round((sim?sim.first/sim.n:ev.call)*100);}
 function callAdvice(ev){const sim=G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;const p=callPct(ev);return p>=53?'worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':p>=50?'a small edge if you call (~'+p+'%'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':'not worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')';}
 function findBombs(hand){
