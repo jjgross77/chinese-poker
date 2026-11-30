@@ -9,7 +9,8 @@ A 3-player climbing card game (a Big Two variant) we play as a family, with bot 
 - `src/engine.js` — rules engine and bots (Easy, Medium, Sharp, Expert); also runs in Node
 - `src/ui.html` — the page; `/*ENGINE*/` marks where the engine is inlined
 - `build.py` — rebuilds `index.html` after editing `src/`: `python3 build.py`
-- `tools/` — Node scripts for bot experiments (`sim.js`, `match.js` for A/B games)
+- `tools/` — Node scripts for bot experiments (`sim.js`, `match.js` for A/B games, `paired.js` for same-deal comparisons)
+- `tools/review.js` — replays a downloaded hand history (Records → Download hand history) and checks each of your decisions against the Expert bot: `node tools/review.js chinese-poker-history.json`
 
 The full rules are in the game's Rules screen.
 

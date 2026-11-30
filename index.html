@@ -850,7 +850,7 @@ const miniRow=(cs,cls)=>'<div class="pile">'+cs.map(c=>cardHTML(c,cls||'mini')).
 const nm=p=>p===0?'You':G.names[p];
 
 function newMatch(){G=newGame({names:['You',S.n1,S.n2],levels:['human',S.l1,S.l2],target:+S.target,rule3D:false,memory:S.memory});deal();}
-function deal(){G.target=+S.target;G.callWin=G.callLose=+(S.stake||50);G.rule3D=false;dealHand(G);G.arrNote='';G.arrDet='';G.hintUI=null;G.arranged=false;G.order0=G.hands[0].map(c=>c.id);G.gaps=[];G.broken=[];G.ubombs=[];G.lowSeen={};G.eval0=handEval(G.hands[0],G.turn===0);sel.clear();flash=null;closeAll();render();schedule();}
+function deal(){G.target=+S.target;G.callWin=G.callLose=+(S.stake||50);G.rule3D=false;dealHand(G);G.gameId=G.gameId||Date.now();G.start={hands:G.hands.map(h=>h.map(c=>c.r*4+c.s)),turn:G.turn,scores:G.scores.slice()};G.arrNote='';G.arrDet='';G.hintUI=null;G.arranged=false;G.order0=G.hands[0].map(c=>c.id);G.gaps=[];G.broken=[];G.ubombs=[];G.lowSeen={};G.eval0=handEval(G.hands[0],G.turn===0);sel.clear();flash=null;closeAll();render();schedule();}
 function delay(){return +S.speed;}
 function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0)timer=setTimeout(botStep,G.levels[G.turn]==='expert'?150:delay());}
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
@@ -1087,15 +1087,39 @@ function recordHand(){if(G.recHand===G.handNo)return;G.recHand=G.handNo;const r=
     r.games++;if(won){r.wins++;r.streak++;}else r.streak=0;r.best=Math.max(r.best||0,r.streak);
     r.list.push({d:new Date().toISOString().slice(0,10),you:G.scores[0],opp:[G.scores[1],G.scores[2]],names:[G.names[1],G.names[2]],lv:[G.levels[1],G.levels[2]],place,target:G.target,hands:G.handNo});
     r.list.sort((a,b)=>b.you-a.you);r.list=r.list.slice(0,10);}
-  saveRec(r);try{localStorage.setItem('cpGame',JSON.stringify({v:1,G}));}catch(e){}}
+  saveRec(r);logHand();try{localStorage.setItem('cpGame',JSON.stringify({v:1,G}));}catch(e){}}
+// Hand history: every finished hand (deal, every action, result), kept in this browser for review and download.
+const HIST_MAX=1500;
+function loadHist(){try{const o=JSON.parse(localStorage.getItem('cpHist')||'null');if(o&&o.v===1)return o;}catch(e){}return {v:1,hands:[]};}
+function startCards(p){return G.log.filter(e=>e.t==='play'&&e.p===p).flatMap(e=>e.cards).concat(G.hands[p]);}
+function logHand(){if(!G.start||G.histHand===G.handNo)return;G.histHand=G.handNo;
+  const plays=G.log.filter(e=>e.t==='play'),lead=plays.length?plays[0].p:G.start.turn,R=G.result;
+  const exp=[0,1,2].map(p=>{try{return Math.round(50+7.45*handEval(startCards(p),p===lead).sc);}catch(e){return null;}});
+  const rec={g:G.gameId,h:G.handNo,d:new Date().toISOString(),lv:G.levels.slice(),nm:G.names.slice(),target:G.target,stake:G.callWin,
+    start:G.start,acts:G.log.filter(e=>e.t==='play'||e.t==='pass'||e.t==='call').map(e=>e.t==='play'?[e.p,e.cards.map(c=>c.r*4+c.s)]:[e.p,e.t]),
+    first:R.first,out:G.outOrder.slice(),score:[0,1,2].map(p=>{const r=R.rows.find(x=>x.p===p);return [r.total,r.call];}),exp};
+  const H=loadHist();H.hands.push(rec);if(H.hands.length>HIST_MAX)H.hands=H.hands.slice(-HIST_MAX);
+  for(let k=0;k<3;k++){try{localStorage.setItem('cpHist',JSON.stringify(H));break;}catch(e){H.hands=H.hands.slice(Math.floor(H.hands.length/4));}}}
+function histSummary(){const H=loadHist().hands;if(!H.length)return '';const L={easy:'Easy',medium:'Medium',sharp:'Sharp',expert:'Expert'};
+  const you={n:0,d:0,first:0,last:0},bots={};
+  for(const h of H){if(h.exp[0]==null)continue;you.n++;you.d+=h.score[0][0]-h.score[0][1]-h.exp[0];if(h.first===0)you.first++;if(h.out.length===2&&!h.out.includes(0))you.last++;
+    for(const p of [1,2]){const k=h.lv[p];bots[k]=bots[k]||{n:0,d:0};bots[k].n++;bots[k].d+=h.score[p][0]-h.score[p][1]-h.exp[p];}}
+  if(!you.n)return '';const f=x=>(x>=0?'+':'')+x.toFixed(1);
+  return '<h3>Your play vs expected</h3><p class="note">Over '+you.n+' logged hand'+(you.n>1?'s':'')+'. "vs expected" is points per hand above what the same starting hand averages when Sharp bots play every seat (Call it left out). A single hand swings about ±40, so this settles after a few hundred hands.</p>'+
+    '<div class="tw"><table><thead><tr><th>Player</th><th>Hands</th><th>vs expected</th></tr></thead><tbody><tr><td>You</td><td>'+you.n+'</td><td class="tot">'+f(you.d/you.n)+' <span class="lbl">± '+(43/Math.sqrt(you.n)).toFixed(1)+'</span></td></tr>'+
+    Object.keys(bots).map(k=>'<tr><td>'+L[k]+' bots</td><td>'+bots[k].n+'</td><td>'+f(bots[k].d/bots[k].n)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<p class="note">You went out first in '+Math.round(100*you.first/you.n)+'% of hands and last in '+Math.round(100*you.last/you.n)+'% (a third each would be average).</p>';}
+function downloadHist(){const H=loadHist(),b=new Blob([JSON.stringify(H)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='chinese-poker-history-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 function showRecords(){const r=loadRec(),L={easy:'Easy',medium:'Medium',sharp:'Sharp',expert:'Expert'};
   const rows=r.list.map((x,i)=>'<tr><td>'+(i+1)+'</td><td class="tot">'+x.you+'</td><td>'+['Won','2nd','3rd'][x.place-1]+'</td><td>'+esc(x.names[0])+' '+x.opp[0]+' ('+L[x.lv[0]]+') · '+esc(x.names[1])+' '+x.opp[1]+' ('+L[x.lv[1]]+')</td><td>'+x.target+'</td><td>'+x.d+'</td></tr>').join('');
   $('recBox').innerHTML='<h2>Records</h2><p class="note">Kept in this browser on this device.</p>'+
     '<div class="stats"><div><b>'+r.games+'</b>games</div><div><b>'+r.wins+'</b>wins'+(r.games?' ('+Math.round(100*r.wins/r.games)+'%)':'')+'</div><div><b>'+r.streak+'</b>win streak</div><div><b>'+(r.best||0)+'</b>best streak</div><div><b>'+(r.bestHand?(r.bestHand.pts>0?'+':'')+r.bestHand.pts:'–')+'</b>best hand</div><div><b>'+(r.calls?r.callsWon+'/'+r.calls:'–')+'</b>calls won</div></div>'+
     (rows?'<h3>Your highest final scores</h3><div class="tw"><table><thead><tr><th>#</th><th>Score</th><th>Result</th><th>Opponents</th><th>To</th><th>Date</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>No finished games yet. Records appear here once a game reaches its target.</p>')+
-    '<div class="row"><button id="recReset">Reset records</button><button id="recDone" class="go">Back to the table</button></div>';
-  $('mRec').classList.add('open');$('recDone').onclick=closeAll;
-  $('recReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.armed){saveRec({v:1,games:0,wins:0,streak:0,best:0,bestHand:null,calls:0,callsWon:0,list:[]});showRecords();}else{b.dataset.armed=1;b.textContent='Tap again to erase all records';}};}
+    histSummary()+
+    '<div class="row"><button id="recDl">Download hand history ('+loadHist().hands.length+' hands)</button><button id="recReset">Reset records</button><button id="recDone" class="go">Back to the table</button></div>';
+  $('mRec').classList.add('open');$('recDone').onclick=closeAll;$('recDl').onclick=downloadHist;
+  $('recReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.armed){saveRec({v:1,games:0,wins:0,streak:0,best:0,bestHand:null,calls:0,callsWon:0,list:[]});try{localStorage.removeItem('cpHist');}catch(e){}showRecords();}else{b.dataset.armed=1;b.textContent='Tap again to erase records and hand history';}};}
 // Practice mode: how strong each starting hand was, and how each player did against that expectation
 function startHTML(){const R=G.result,plays=G.log.filter(e=>e.t==='play'),lead=plays.length?plays[0].p:-1;
   if(G.calibHand!==G.handNo){G.calibHand=G.handNo;G.calib=G.calib||[0,0,0];G.calibN=(G.calibN||0)+1;}
