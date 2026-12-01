@@ -30,7 +30,8 @@ for (const h of H) {
       }
       E.doCall(G, p); continue;
     }
-    const cards = what === 'pass' ? null : what.map(code => G.hands[p].find(c => c.r * 4 + c.s === code));
+    // match each code to a different card (the deck has exact duplicates, e.g. two 3♠)
+    const cards = what === 'pass' ? null : (() => { const u = new Set(); return what.map(code => { const c = G.hands[p].find(c => c.r * 4 + c.s === code && !u.has(c.id)); u.add(c.id); return c; }); })();
     if (p === 0 && G.turn === 0) {
       const S = E.expertSearch(G, 0); S.step(DEALS);
       let best = S.best();
