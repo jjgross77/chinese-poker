@@ -457,9 +457,10 @@ function flyIn(p){
     try{el.animate([{transform:'translate('+(sx-r.left-r.width/2)+'px,'+(sy-r.top-r.height/2)+'px) scale(.5) rotate('+(i%2?-10:10)+'deg)',opacity:.5},{transform:'none',opacity:1}],{duration:430,delay:i*28,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(_){}});}
 // play this hand out (called) against random opponents in the background, for a per-hand calling estimate
 // the estimate's progress is saved with the game but the run isn't: restart one that a reload interrupted
-let simLive=null;function needCallSim(){return G.callSimHand!==G.handNo||(!(G.callSimRes&&G.callSimRes.done)&&!(simLive&&simLive.G===G&&simLive.h===G.handNo));}
-function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();simLive={G:G0,h:hand0};
-  const go=()=>{if(G!==G0||G.handNo!==hand0){if(simLive&&simLive.G===G0)simLive=null;return;}X.step(3);G.callSimRes={n:X.n,first:X.first};
+// ...and re-run it from the current position once it's your turn, if anyone has played since it started
+let simLive=null;function needCallSim(){return G.callSimHand!==G.handNo||(G.turn===0&&G.callSimAt!==G.log.length)||(!(G.callSimRes&&G.callSimRes.done)&&!(simLive&&simLive.G===G&&simLive.h===G.handNo));}
+function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimAt=G.log.length;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();simLive={G:G0,h:hand0};
+  const at=G.log.length,go=()=>{if(G!==G0||G.handNo!==hand0||(G.turn===0&&G.log.length!==at)){if(simLive&&simLive.G===G0)simLive=null;return;}X.step(3);G.callSimRes={n:X.n,first:X.first};
     if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;simLive=null;render();}};setTimeout(go,30);}
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
