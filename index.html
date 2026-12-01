@@ -42,7 +42,7 @@ button.call{border-color:var(--gold);color:var(--gold)}
 #s1{grid-area:w}#s2{grid-area:e}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .nm{font-weight:700;font-size:16px}
-.tag[data-lv]{cursor:help}.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.tag[data-lv]{cursor:help}.info{cursor:help;font-weight:400;font-size:.85em;color:var(--mute);margin-left:4px}.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
 .badge{font-size:12px;font-weight:700;background:var(--gold);color:#2a1503;border-radius:20px;padding:1px 8px}
 .badge.out{background:var(--ink);color:var(--felt2)}
 .meta{color:var(--mute);font-size:13px}.meta b{color:var(--ink);font:700 15px 'Roboto Slab',serif}
@@ -902,7 +902,7 @@ const LVDESC={easy:'Easy: plays its lowest cards that work and rarely thinks ahe
   medium:'Medium: plays like Sharp most of the time, but makes a simpler move about 1 time in 5 and calls a little more cautiously.',
   sharp:'Sharp: plans its whole hand, keeps controls for when they matter, tracks the 2s and point cards, and bombs or blocks to stop others going out.',
   expert:'Expert: thinks like Sharp, then tests its options against many guessed deals and switches when another play is clearly better. Takes about a second per move.'};
-document.addEventListener('click',e=>{const t=e.target.closest('.tag[data-lv]');if(t)toast(LVDESC[t.dataset.lv]);});
+document.addEventListener('click',e=>{const t=e.target.closest('.tag[data-lv]');if(t)toast(LVDESC[t.dataset.lv]);const i=e.target.closest('.info[data-tip]');if(i)toast(i.dataset.tip);});
 function selCards(){return G.hands[0].filter(c=>sel.has(c.id));}
 function render(){
   if(!G)return;
@@ -1149,8 +1149,9 @@ function startHTML(){const R=G.result,plays=G.log.filter(e=>e.t==='play'),lead=p
     const exp=Math.round(50+7.45*e.sc),r=R.rows.find(x=>x.p===p),got=r.total-r.call,d=got-exp;
     if(G.calibDone!==G.handNo+':'+p){G.calibDone=G.handNo+':'+p;G.calib[p]+=d;}
     return '<tr><td>'+esc(nm(p))+'</td><td>'+(e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%')+'</td><td>'+Math.round(100*e.call)+'%</td><td>'+exp+'</td><td>'+got+'</td><td class="tot">'+(d>=0?'+':'')+d+'</td><td>'+(G.calib[p]>=0?'+':'')+G.calib[p]+'</td></tr>';}).join('');
-  return '<h3>Starting hands</h3><div class="tw"><table><thead><tr><th>Player</th><th>Points outlook</th><th>Go out first</th><th>Expected</th><th>Scored</th><th>vs expected</th><th>Game so far</th></tr></thead><tbody>'+rows+
-    '</tbody></table></div><p class="note">Expected is the average score for a hand like this when Sharp bots play every seat; Scored leaves out Call it. A single hand swings about ±40 either way, so judge by the running total ('+G.calibN+' hand'+(G.calibN>1?'s':'')+' so far) rather than one hand.</p>';}
+  const tip='Expected is the average score for a hand like this when Sharp bots play every seat; Scored leaves out Call it. A single hand swings about ±40 either way, so judge by the running total ('+G.calibN+' hand'+(G.calibN>1?'s':'')+' so far) rather than one hand.';
+  return '<h3>Starting hands <span class="info" tabindex="0" data-tip="'+esc(tip)+'" title="'+esc(tip)+'">ⓘ</span></h3><div class="tw"><table><thead><tr><th>Player</th><th>Points outlook</th><th>Go out first</th><th>Expected</th><th>Scored</th><th>vs expected</th><th>Game so far</th></tr></thead><tbody>'+rows+
+    '</tbody></table></div>';}
 function showEnd(){
   const R=G.result,first=R.first,last=R.last;
   const rows=R.rows.map(r=>'<tr><td>'+esc(nm(r.p))+'</td><td>'+['1st','2nd','3rd'][r.place-1]+'</td><td>'+r.captured+'</td><td>'+(r.transfer?(r.transfer>0?'+':'')+r.transfer:'–')+'</td><td>'+(r.call?(r.call>0?'+':'')+r.call:'–')+'</td><td class="tot">'+(r.total>0?'+':'')+r.total+'</td><td class="tot">'+G.scores[r.p]+'</td></tr>').join('');
