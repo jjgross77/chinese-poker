@@ -25,7 +25,7 @@ for (const h of H) {
     if (G.phase !== 'play') break;
     if (what === 'call') {
       if (p === 0) { // was calling right? compare with the calling model
-        callN++; const chance = E.callChance(G.hands[0], G.turn === 0 && G.firstLead);
+        callN++; const X = E.callSim(G, 0); X.step(300); const chance = X.first / Math.max(1, X.n); // playouts from the real position, not the quick estimate
         if (chance < 0.45) callFlags.push({ hand: h.h, game: h.g, chance, won: h.first === 0 });
       }
       E.doCall(G, p); continue;
