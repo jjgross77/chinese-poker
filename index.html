@@ -963,7 +963,7 @@ function render(){
   if(busy){an.hidden=false;an.textContent='Expert is thinking…';}
   const hv=$('heval');hv.hidden=!S.practice;
   const canCallNow=G.phase==='play'&&!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];
-  if(S.practice&&canCallNow&&G.callSimHand!==G.handNo)startCallSim();
+  if(S.practice&&canCallNow&&needCallSim())startCallSim();
   const hl=$('hintline'),hu=G.hintUI,showH=hu&&hu.key===hintKey()&&G.turn===0&&G.phase==='play';hl.hidden=!showH;
   if(showH)setHTML(hl,hu.html+(canCallNow&&!S.practice?'<span class="hintcall">Calling: '+callBit()+'</span>':'')+(hu.det?'<details><summary>Details</summary>'+hu.det+'</details>':''));
   try{ // a panel problem must never stop your hand from drawing
@@ -985,9 +985,11 @@ function flyIn(p){
   document.querySelectorAll('#center .trick > .pile .card').forEach((el,i)=>{const r=el.getBoundingClientRect();
     try{el.animate([{transform:'translate('+(sx-r.left-r.width/2)+'px,'+(sy-r.top-r.height/2)+'px) scale(.5) rotate('+(i%2?-10:10)+'deg)',opacity:.5},{transform:'none',opacity:1}],{duration:430,delay:i*28,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(_){}});}
 // play this hand out (called) against random opponents in the background, for a per-hand calling estimate
-function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();
-  const go=()=>{if(G!==G0||G.handNo!==hand0)return;X.step(3);G.callSimRes={n:X.n,first:X.first};
-    if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;render();}};setTimeout(go,30);}
+// the estimate's progress is saved with the game but the run isn't: restart one that a reload interrupted
+let simLive=null;function needCallSim(){return G.callSimHand!==G.handNo||(!(G.callSimRes&&G.callSimRes.done)&&!(simLive&&simLive.G===G&&simLive.h===G.handNo));}
+function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();simLive={G:G0,h:hand0};
+  const go=()=>{if(G!==G0||G.handNo!==hand0){if(simLive&&simLive.G===G0)simLive=null;return;}X.step(3);G.callSimRes={n:X.n,first:X.first};
+    if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;simLive=null;render();}};setTimeout(go,30);}
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
 function countTxt(n){return n>10?'More than 10 cards':n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
@@ -1266,7 +1268,7 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
   const run=++hintRun,k0=hintKey(),G0=G,h0=hintFor(G,0),selSig=()=>[...sel].sort((a,b)=>a-b).join();
   const sel0=selSig(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1);hintPend=k0;
   G.hintUI={key:k0,html:'<span class="chk">Hint: thinking…</span>'};
-  const canCallH=!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];if(canCallH&&G.callSimHand!==G.handNo)startCallSim();render();
+  const canCallH=!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];if(canCallH&&needCallSim())startCallSim();render();
   expertPick(G,0,2000,400,()=>run===hintRun&&G===G0&&hintKey()===k0,({best,X,C})=>{
     const v=(S,i)=>S.tot[i]/Math.max(1,S.n[i]);
     const opts=X.cands.map((c,i)=>({c,v:v(X,i)})).sort((a,b)=>b.v-a.v);
