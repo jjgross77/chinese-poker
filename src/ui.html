@@ -680,7 +680,10 @@ hand.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
   HL.pos.forEach((q,i)=>{const d=Math.abs(q.x+HL.cw/2-X)+2*Math.abs(q.y+HL.ch/2-Y);if(d<nd){nd=d;near=i;}});
   const after=HL.pos.length&&X>HL.pos[near].x+HL.cw/2?1:0;
   G.gaps=(G.gaps||[]).filter(i=>i!==d.id);G.ugroups=(G.ugroups||[]).map(g=>g.filter(i=>i!==d.id));
-  if(d.bomb){breakBomb(d.bomb);if(y<-HL.ch*0.5){render();return;}}
+  if(d.bomb){const grp=findBombs(G.hands[0]).groups.find(g=>g.key===d.bomb);breakBomb(d.bomb);
+    // if the cards left behind still make a bomb (e.g. 4-9 flush minus the 9 = 4-8 flush), keep them together
+    if(grp){const left=grp.cards.filter(c=>c.id!==d.id),cb=left.length>=4&&classify(left);if(cb&&cb.bomb)G.ubombs=(G.ubombs||[]).concat([left.map(c=>c.id)]);}
+    if(y<-HL.ch*0.5){render();return;}}
   const ids=HL.ids.filter(i=>i!==d.id),o=G.order0;let idx=near+after;if(HL.ids.indexOf(d.id)>=0&&HL.ids.indexOf(d.id)<near+after)idx--;idx=Math.max(0,Math.min(ids.length,idx));
   o.splice(o.indexOf(d.id),1);const tgt=ids[Math.min(idx,ids.length-1)];
   if(tgt===undefined)o.push(d.id);else{const ti=o.indexOf(tgt);o.splice(idx>=ids.length?ti+1:ti,0,d.id);}render();});
