@@ -125,13 +125,20 @@ let MEMO=new Map();
 function dfs(c){
   let r=0;while(r<13&&!c[r])r++;
   if(r===13)return {cost:0,list:[]};
-  const key=c.join('')+(TUNE.bombBig?'|'+TUNE.bombBig:'');const hit=MEMO.get(key);if(hit)return hit;
+  const key=c.join('')+(TUNE.bombBig?'|'+TUNE.bombBig:'')+(TUNE.dfsFH?'|F':'');const hit=MEMO.get(key);if(hit)return hit;
   let best=null;
   const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
     const tot=unitCost(combo.type,combo.top,combo.m)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
   const m0=c[r];
   tryC({type:m0===1?'single':m0===2?'pair':m0===3?'triple':'bomb',top:r,lo:r,m:m0},[r],m0);
   if(TUNE.split2&&r===12&&m0>=2&&m0<=3)tryC({type:'single',top:r,lo:r,m:1},[r],1); // keep a 2 as a lone control
+  if(TUNE.dfsFH&&!TUNE.noFH){ // a full house is one play: cost it as one, instead of a triple plus a separate pair
+    const pmax=TUNE.fhsTop??9;
+    // exact triples and pairs only: never pull cards out of a bomb
+    if(m0===3)for(let q=r+1;q<=pmax;q++)if(c[q]===2||c[q]===3){c[r]-=3;c[q]-=2;const sub=dfs(c);c[r]+=3;c[q]+=2;
+      const tot=unitCost('fullhouse',r)+sub.cost;if(tot<best.cost)best={cost:tot,list:[{type:'fullhouse',top:r,lo:r,m:3,pair:q}].concat(sub.list)};}
+    if((m0===2||m0===3)&&r<=pmax)for(let q=r+1;q<=12;q++)if(c[q]===3){c[r]-=2;c[q]-=3;const sub=dfs(c);c[r]+=2;c[q]+=3;
+      const tot=unitCost('fullhouse',q)+sub.cost;if(tot<best.cost)best={cost:tot,list:[{type:'fullhouse',top:q,lo:q,m:3,pair:r}].concat(sub.list)};}}
   if(r<=11)for(const [m,minL,type] of [[1,5,'straight'],[2,2,'pairs'],[3,2,'triples']]){
     if(c[r]<m)continue;let L=0;while(r+L<=11&&c[r+L]>=m)L++;
     for(let len=minL;len<=L;len++){const rs=[];for(let i=0;i<len;i++)rs.push(r+i);tryC({type,top:r+len-1,lo:r,m},rs,m);}}
@@ -286,7 +293,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={strF:0,keep4:0,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={kick2:2,dfsFH:true,strF:0,keep4:0,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));return m>=(TUNE.keep4Min||0);}
 // Decision noise: a little randomness in Sharp's choices, so it isn't perfectly predictable (TUNE.noise = std. dev.)
@@ -351,6 +358,7 @@ function botFollow(G,p,level){
     const th=threat(G,p,x.combo),wp=th.wp,cp=ptsOf(x.cards);
     let v=progress*C.RM+wp*((table+cp)*W.ptw*C.PW+W.tempo*C.RM)-(1-wp)*cp*W.ptw*C.PW;
     if(x.combo.top>=11&&!x.combo.bomb&&hand.length>8&&table<10)v-=W.spend2;
+    if(TUNE.kick2&&!x.combo.bomb&&x.combo.top<12&&hand.length>8&&table<15)v-=TUNE.kick2*W.spend2*x.cards.filter(c=>c.r===12).length; // 2s used as filler (e.g. the pair in a full house)
     if(TUNE.twoCost&&!x.combo.bomb&&hand.length>8&&table<15)v-=TUNE.twoCost*x.cards.filter(c=>c.r===12).length; // 2s are future controls
     if(minO<=3)v+=wp*(4-minO)*W.urg*C.RM;
     if(TUNE.seat){const nx=nextActive(G,p);if(nx!==G.trick.last){const k=visCount(G,p,nx);if(k<=3)v+=TUNE.seat*wp*(4-k)*W.urg*C.RM;}}
@@ -439,7 +447,7 @@ function expertSearch0(G,p,only){
   return S;}
 // Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
 const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
-  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}],['bigger bombs kept',{bombBig:0.6},{}]];
+  ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}],['bigger bombs kept',{bombBig:0.6},{}],['bombs kept whole',{},{bomb:-1.6}],['bombs kept whole, 2s as singles',{split2:true,two1:0.02},{bomb:-1.6}],['full houses formed last',{dfsFH:false},{}]];
 function planVariants(hand){const out=[],seen=new Set();
   for(const [name,t,w] of ARR_VARIANTS){const ot={},ow={};for(const k in t){ot[k]=TUNE[k];TUNE[k]=t[k];}for(const k in w){ow[k]=W[k];W[k]=w[k];}MEMO=new Map();
     let pl;try{pl=makePlan(hand);}finally{Object.assign(TUNE,ot);Object.assign(W,ow);MEMO=new Map();}

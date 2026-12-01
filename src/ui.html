@@ -696,7 +696,7 @@ function think(make,budget,done,key){ // run a search in small slices, then hand
   const go=()=>{if(G!==G0||key()!==k0){busy=false;render();return;}S.step(1);if(performance.now()-t0<budget&&S.done<400){setTimeout(go,0);return;}busy=false;done(S);};go();}
 $('arrnote').addEventListener('click',e=>{if(e.target.id==='anx'){G.arrNote='';render();}});
 $('bArrange').onclick=()=>{if(busy)return;
-  think(()=>arrangeSearch(G,0),1600,X=>{const r=X.ranked();let plays,msg,det='';
+  think(()=>arrangeSearch(G,0),2500,X=>{const r=X.ranked();let plays,msg,det='';
     if(!r.length){plays=planToPlays(G.hands[0],makePlan(G.hands[0]),false);msg='Arranged into '+plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'')+'.';}
     else{const b=r[0];plays=b.plays;const n=plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'');
       msg=r.length>1?'Arranged: <b>'+esc(b.name)+'</b> (best of '+r.length+' groupings).':'Arranged into '+n+'.';
