@@ -260,6 +260,11 @@ function callChance(hand,leading){const x=callFeatures(hand,leading);return 1/(1
 function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
   const S={n:0,first:0};S.step=k=>{for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
     let o=0;const H=cloneG(base);H.hands=base.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+    // an opponent who called holds a strong hand: re-deal until their starting hand is one worth calling
+    for(let q=0;q<G.n;q++)if(q!==p&&G.called[q]){const played=G.log.filter(e=>e.t==='play'&&e.p===q).flatMap(e=>e.cards),led=G.log.find(e=>e.t==='play');
+      for(let tries=0;tries<60&&callChance(H.hands[q].concat(played),led?led.p===q:false)<0.52;tries++){
+        const pool=H.hands.filter((h,r)=>r!==p).flat();for(let i=pool.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+        let k=0;H.hands=H.hands.map((h,r)=>{if(r===p)return h;const g=pool.slice(k,k+h.length);k+=h.length;return g;});}}
     if(!H.called[p])doCall(H,p);let guard=0;while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call&&q!==p)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
     S.n++;if(H.result&&H.result.first===p)S.first++;}};return S;}
 
@@ -297,7 +302,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -400,7 +405,8 @@ function botCall(G,p,level){
     const p0=TUNE.callModel===2?callChance(G.hands[p],leading):heCallP(heScore(pl,leading).sc);const cw=G.callWin??50,cl=G.callLose??50;let need=cl/(cw+cl)+(TUNE.callP-0.5)+(level==='medium'?0.05:0); // break-even follows the stakes
     if(top>=tg-250&&G.scores[p]<top-150)need-=0.08;   // far behind late: gamble
     if(G.scores[p]>=tg-250&&G.scores[p]>top)need+=0.05; // ahead late: protect the lead
-    return p0>=need;}
+    const callers=G.called.filter((c,q)=>c&&q!==p).length; // someone already called: they hold a strong hand
+    return p0-TUNE.vsCall*callers>=need;}
   if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
   return pl.cost-lead<thr;}
 function botAct(G,p){const lv=G.levels[p];
