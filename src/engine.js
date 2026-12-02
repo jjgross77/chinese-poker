@@ -289,12 +289,15 @@ function botLead(G,p,level){
     for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const k=visCount(G,p,q);if(k>5)continue;
       if(c.size>k&&(k<4||c.bomb))s-=W.lOver;else if(c.size<k)s+=W.lUnder*(1-x.th.wp);
       if(TUNE.seat&&c.size===k)s+=(q===nextActive(G,p)?1:-0.4)*TUNE.seat*W.lEq*(1-x.th.wp);}
-    if(TUNE.lDup){const k=plays.filter(y=>y.combo.type===x.combo.type&&!y.combo.bomb).length;if(k>1&&!x.combo.bomb)s-=TUNE.lDup*W.lEq*(k-1);} // several plays of one kind compete for the same chances to follow: lead one
+    if(TUNE.lowStr&&c.type==='straight'&&c.top<=6&&hand.length>=TUNE.lowStrMin)s+=TUNE.lowStr*W.lEq; // hold a low straight back early: others' higher straights go first, then it can't be beaten
+    if(TUNE.lDup&&!x.combo.bomb){ // several plays of one kind compete for the same chances to be dumped on others' leads: lead one
+      const mid=c=>!TUNE.lDupMid||(c.top>=3&&c.top<=9);    // only middle plays (6..Q) compete: low ones rarely follow, high ones are controls
+      if(mid(x.combo)){const k=plays.filter(y=>y.combo.type===x.combo.type&&!y.combo.bomb&&mid(y.combo)).length;if(k>1)s-=TUNE.lDup*W.lEq*(k-1);}} // several plays of one kind compete for the same chances to follow: lead one
     {const left=hand.length-x.cards.length;if(TUNE.keep4&&hand.length>=4&&left>=1&&left<=3&&k4ok(G,p,left))s+=TUNE.keep4*W.lEq;}
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
