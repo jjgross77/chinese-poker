@@ -1215,12 +1215,15 @@ hand.addEventListener('click',e=>{
   if(e.target.closest('.bx')){breakBomb(b.dataset.k);render();return;}
   pickGroup([...hand.querySelectorAll('.card[data-b="'+b.dataset.k+'"]')].map(c=>+c.dataset.id));});
 hand.addEventListener('keydown',e=>{const g=e.target.closest('.gline');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const ids=GRP[+g.dataset.g];if(ids)pickGroup(ids);}});
+let lastTap=null;
 hand.addEventListener('pointerdown',e=>{const c=e.target.closest('.card');if(!c||e.button>0)return;
-  drag={bomb:c.dataset.b||'',id:+c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,l0:parseFloat(c.style.left),t0:parseFloat(c.style.top),moved:false};try{c.setPointerCapture(e.pointerId);}catch(_){}});
+  drag={slop:e.pointerType==='mouse'?6:12,bomb:c.dataset.b||'',id:+c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,l0:parseFloat(c.style.left),t0:parseFloat(c.style.top),moved:false};try{c.setPointerCapture(e.pointerId);}catch(_){}});
 hand.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x0,dy=e.clientY-drag.y0;
-  if(!drag.moved&&Math.hypot(dx,dy)<8)return;drag.moved=true;const el=drag.el;el.classList.add('drag');el.style.left=(drag.l0+dx)+'px';el.style.top=(drag.t0+dy)+'px';el.style.zIndex=999;});
+  if(!drag.moved&&Math.hypot(dx,dy)<drag.slop)return;drag.moved=true;const el=drag.el;el.classList.add('drag');el.style.left=(drag.l0+dx)+'px';el.style.top=(drag.t0+dy)+'px';el.style.zIndex=999;});
 hand.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
-  if(!d.moved){sel.has(d.id)?sel.delete(d.id):sel.add(d.id);render();return;}
+  if(!d.moved){const now=performance.now();
+    if(lastTap&&lastTap.id===d.id&&now-lastTap.t<400){lastTap=null;const c=G.hands[0].find(x=>x.id===d.id);if(c)for(const x of G.hands[0])if(x.r===c.r)sel.add(x.id);render();return;}
+    lastTap={id:d.id,t:now};sel.has(d.id)?sel.delete(d.id):sel.add(d.id);render();return;}
   const r=hand.getBoundingClientRect(),x=e.clientX-r.left-HL.x0,y=e.clientY-r.top-HL.y0;
   const X=e.clientX-r.left,Y=e.clientY-r.top;let near=0,nd=1e9;
   HL.pos.forEach((q,i)=>{const d=Math.abs(q.x+HL.cw/2-X)+2*Math.abs(q.y+HL.ch/2-Y);if(d<nd){nd=d;near=i;}});
@@ -1266,7 +1269,6 @@ $('balt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   G.broken=(G.broken||[]).filter(k=>!a.unbrk.includes(k)).concat(a.brk);render();});
 $('bRegroup').onclick=()=>{G.broken=[];G.ugroups=[];G.arranged=false;render();};
 $('bSort').onclick=()=>{G.gaps=[];G.ugroups=[];G.arranged=false;G.ubombs=[];const rk={};for(const c of G.hands[0])rk[c.id]=c;G.order0.sort((a,b)=>rk[a].r-rk[b].r||rk[a].s-rk[b].s||a-b);render();};
-$('hand').addEventListener('dblclick',e=>{const c=e.target.closest('.card');if(!c)return;const r=G.hands[0].find(x=>x.id===+c.dataset.id).r;for(const x of G.hands[0])if(x.r===r)sel.add(x.id);render();});
 $('hand').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){const c=e.target.closest('.card');if(c){e.preventDefault();const id=+c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render();const n=$('hand').querySelector('[data-id="'+id+'"]');n&&n.focus();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('.modal.open')){if(!$('mEnd').classList.contains('open'))closeAll();}else{sel.clear();render();}}});
 $('bClear').onclick=()=>{sel.clear();render();};
