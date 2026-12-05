@@ -245,7 +245,7 @@ button.sm{padding:0 12px;font-weight:400}
       <div class="balt" id="balt" hidden></div>
       <div class="mywon" id="mywon"></div>
       <div class="hand" id="hand"></div>
-      <div class="hint">Tap cards to select; double-tap selects every card of that rank. Drag to rearrange, select some and press Group, or press Arrange to sort your hand into a plan. Tap a group's bracket, or a bomb's label, to select the whole play. Bombs sit apart on the left: tap the ✕ on a bomb's label, or drag one of its cards into your hand, to break it up.</div>
+      <div class="hint">Tap cards to select; double-tap selects (or deselects) every card of that rank. Drag to rearrange, select some and press Group, or press Arrange to sort your hand into a plan. Tap a group's bracket, or a bomb's label, to select the whole play. Bombs sit apart on the left: tap the ✕ on a bomb's label, or drag one of its cards into your hand, to break it up.</div>
     </section>
   </main>
   <aside class="log" id="log"><h2>Play log</h2><ol id="logl"></ol></aside>
@@ -1222,8 +1222,10 @@ hand.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.
   if(!drag.moved&&Math.hypot(dx,dy)<drag.slop)return;drag.moved=true;const el=drag.el;el.classList.add('drag');el.style.left=(drag.l0+dx)+'px';el.style.top=(drag.t0+dy)+'px';el.style.zIndex=999;});
 hand.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
   if(!d.moved){const now=performance.now();
-    if(lastTap&&lastTap.id===d.id&&now-lastTap.t<400){lastTap=null;const c=G.hands[0].find(x=>x.id===d.id);if(c)for(const x of G.hands[0])if(x.r===c.r)sel.add(x.id);render();return;}
-    lastTap={id:d.id,t:now};sel.has(d.id)?sel.delete(d.id):sel.add(d.id);render();return;}
+    // double-tap selects every card of that rank, or deselects them if they were all selected already
+    if(lastTap&&lastTap.id===d.id&&now-lastTap.t<400){const all=lastTap.all;lastTap=null;const c=G.hands[0].find(x=>x.id===d.id);
+      if(c)for(const x of G.hands[0])if(x.r===c.r)all?sel.delete(x.id):sel.add(x.id);render();return;}
+    {const c=G.hands[0].find(x=>x.id===d.id);lastTap={id:d.id,t:now,all:!!c&&G.hands[0].filter(x=>x.r===c.r).every(x=>sel.has(x.id))};}sel.has(d.id)?sel.delete(d.id):sel.add(d.id);render();return;}
   const r=hand.getBoundingClientRect(),x=e.clientX-r.left-HL.x0,y=e.clientY-r.top-HL.y0;
   const X=e.clientX-r.left,Y=e.clientY-r.top;let near=0,nd=1e9;
   HL.pos.forEach((q,i)=>{const d=Math.abs(q.x+HL.cw/2-X)+2*Math.abs(q.y+HL.ch/2-Y);if(d<nd){nd=d;near=i;}});
