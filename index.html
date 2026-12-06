@@ -267,7 +267,7 @@ button.sm{padding:0 12px;font-weight:400}
     <label for="oL2">Right plays</label><select id="oL2"><option value="expert">Expert (thinks ahead)</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
     <label for="oMem">Bots remember</label><select id="oMem"><option value="human">Like a person</option><option value="perfect">Every card played</option></select>
     <label for="oStake">Call it stake</label><select id="oStake"><option value="50">±50 (house rule)</option><option value="100">±100</option></select>
-    <label for="oSpeed">Bot speed</label><select id="oSpeed"><option value="1700">Relaxed</option><option value="1100">Normal (about a second)</option><option value="500">Fast</option></select>
+    <label for="oSpeed">Bot speed</label><select id="oSpeed"><option value="2000">Relaxed</option><option value="1300">Normal</option><option value="600">Fast</option></select>
     <label for="oShow">Show bots' hands</label><input type="checkbox" id="oShow">
     <label for="oFour">Four-colour suits</label><input type="checkbox" id="oFour">
     <label for="oBombs">Set my bombs apart</label><input type="checkbox" id="oBombs">
@@ -868,10 +868,10 @@ const ASSUME=['Point cards you win stay face up in front of you (shown under eac
  'You can\u2019t call it once you have passed.'];
 $('assume').innerHTML=ASSUME.map(a=>'<li>'+esc(a)+'</li>').join('');
 
-const DEF={target:1000,n1:'Ruby',n2:'Jasper',l1:'sharp',l2:'sharp',speed:1100,rule3D:false,show:false,four:true,bombs:true,memory:'human',practice:false,stake:50};
+const DEF={target:1000,n1:'Ruby',n2:'Jasper',l1:'sharp',l2:'sharp',speed:1300,rule3D:false,show:false,four:true,bombs:true,memory:'human',practice:false,stake:50};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('b2opts2')||'{}'));}catch(e){}
-S.speed={1300:1700,800:1100,350:500}[S.speed]||S.speed;
+S.speed={1700:2000,1100:1300,500:600,800:1300,350:600}[S.speed]||S.speed;
 if(S.n1==='Mom'&&S.n2==='Dad'){S.n1='Ruby';S.n2='Jasper';}
 if(!S.stakeV2){S.stake=50;S.stakeV2=true;} // the house rule changed to ±50
 const saveS=()=>{try{localStorage.setItem('b2opts2',JSON.stringify(S));}catch(e){}};
@@ -885,7 +885,16 @@ const nm=p=>p===0?'You':G.names[p];
 function newMatch(){G=newGame({names:['You',S.n1,S.n2],levels:['human',S.l1,S.l2],target:+S.target,rule3D:false,memory:S.memory});deal();}
 function deal(){G.target=+S.target;G.callWin=G.callLose=+(S.stake||50);G.rule3D=false;dealHand(G);G.gameId=G.gameId||Date.now();G.start={hands:G.hands.map(h=>h.map(c=>c.r*4+c.s)),turn:G.turn,scores:G.scores.slice()};G.arrNote='';G.arrDet='';G.hintUI=null;G.arranged=false;G.order0=G.hands[0].map(c=>c.id);G.gaps=[];G.broken=[];G.ubombs=[];G.ugroups=[];G.lowSeen={};G.eval0=handEval(G.hands[0],G.turn===0);sel.clear();flash=null;closeAll();render();schedule();}
 function delay(){return +S.speed;}
-function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0)timer=setTimeout(botStep,G.levels[G.turn]==='expert'?150:delay());}
+// Extra time to take in what the bots just did: more for bigger plays, most for the plays that change the hand.
+let seenK=0;
+function extraPause(){if(seenK>G.log.length)seenK=0;let x=0;
+  for(let i=seenK;i<G.log.length;i++){const e=G.log[i];if(e.p===0)continue;
+    if(e.t==='play'){const n=e.cards.length,L=classify(e.cards),left=G.hands[e.p].length;
+      const big=(L&&L.bomb)||e.cards.every(c=>c.r===12)||(left>0&&left<4&&left+n>=4);
+      x=Math.max(x,Math.min(6,n-1)*120+(big?800:0));}
+    else if(e.t==='call'||e.t==='out')x=Math.max(x,800);}
+  seenK=G.log.length;return Math.min(1500,x)*delay()/1300;}
+function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0){const x=extraPause();timer=setTimeout(botStep,(G.levels[G.turn]==='expert'?150:delay())+x);}}
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
     const G0=G,call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,'sharp');
