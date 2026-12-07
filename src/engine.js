@@ -108,14 +108,7 @@ function genBeats(hand,top,avoid){
   return res;}
 
 // ---- planning: split a hand into combos, minimising cost ----
-// Effective rank: a card counts as higher for each higher rank that (as far as this bot remembers) can no longer beat it.
-let EFF=null,EFFK='';
-function effTop(type,top,m){if(!EFF||type==='straight'||type==='bomb'||type==='sflush')return top;const n=type==='fullhouse'||type==='fullhouses'?3:Math.min(3,m||1);return Math.min(12,top+EFF[n][top]);}
-function setEff(G,p){const u=countsOf(unseenFor(G,p)),E=[null,[],[],[]];
-  for(let n=1;n<=3;n++)for(let r=0;r<13;r++){let k=0;for(let q=r+1;q<13;q++)if(u[q]<n)k++;E[n][r]=Math.round(k*(TUNE.effRank||0));}
-  EFF=E;EFFK='|E'+E.slice(1).map(a=>a.join('.')).join('/');}
 function unitCost(type,top,m){
-  top=effTop(type,top,m);
   if(type==='bomb')return W.bomb-(TUNE.bombBig||0)*Math.max(0,(m||4)-4); // a fifth or sixth card makes a bomb much harder to beat
   if(type==='sflush')return W.bomb;
   if(type==='single'&&top===12)return TUNE.two1;
@@ -132,7 +125,7 @@ let MEMO=new Map();
 function dfs(c){
   let r=0;while(r<13&&!c[r])r++;
   if(r===13)return {cost:0,list:[]};
-  const key=c.join('')+EFFK+(TUNE.bombBig?'|'+TUNE.bombBig:'')+(TUNE.dfsFH?'|F':'');const hit=MEMO.get(key);if(hit)return hit;
+  const key=c.join('')+(TUNE.bombBig?'|'+TUNE.bombBig:'')+(TUNE.dfsFH?'|F':'');const hit=MEMO.get(key);if(hit)return hit;
   let best=null;
   const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
     const tot=unitCost(combo.type,combo.top,combo.m)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
@@ -277,8 +270,7 @@ function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id))
 
 // ---- bot decisions ----
 function minOppCards(G,p){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));return m;}
-function botLead(G,p,level){if(TUNE.effRank&&level==='sharp'){setEff(G,p);try{return botLead0(G,p,level);}finally{EFF=null;EFFK='';}}return botLead0(G,p,level);}
-function botLead0(G,p,level){
+function botLead(G,p,level){
   const hand=G.hands[p];const force=G.firstLead&&G.need3D;
   if(level!=='easy'&&denyWin(G,p)&&hand.length>1){ // lead a lone low card and keep the rest
     const lo=hand.slice().sort((a,b)=>a.r-b.r)[0];return [lo];}
@@ -345,8 +337,7 @@ function denyWin(G,p){if(!TUNE.deny||G.out[p]||G.outOrder.length!==1)return fals
   const eq=s=>{if(s.some(x=>x>=tg)){const m=Math.max(...s);return s[p]===m&&s[p]>=tg?1:0;}
     const left=Math.max(1,(tg-Math.max(...s))/50),T=45*Math.sqrt(left);const ex=s.map(x=>Math.exp(x/T));return ex[p]/ex.reduce((a,b)=>a+b,0);};
   return eq(ifMeLast)>eq(ifMe2nd)+TUNE.balance;}
-function botFollow(G,p,level){if(TUNE.effRank&&level==='sharp'){setEff(G,p);try{return botFollow0(G,p,level);}finally{EFF=null;EFFK='';}}return botFollow0(G,p,level);}
-function botFollow0(G,p,level){
+function botFollow(G,p,level){
   if(level!=='easy'&&denyWin(G,p))return null; // let the other player go out second
   const hand=G.hands[p],top=G.trick.top;
   const avoid=(makePlan(hand).sf)||new Set();
