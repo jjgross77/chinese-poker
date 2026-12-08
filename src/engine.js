@@ -176,7 +176,8 @@ function makePlan(hand){
 const planCost=h=>h.length?makePlan(h).cost:-5;
 // A player committed to a grouping: the units still intact, plus a fresh plan for any loose cards.
 function fixedPlan(G,p){const F=G.fix&&G.fix[p];if(!F)return null;let pool=G.hands[p].slice();const out=[];
-  for(const u of F){if(u.type==='sflush'){if(u.cards.every(c=>pool.some(x=>x.id===c.id))){out.push(u);const ids=new Set(u.cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}continue;}
+  // straight flushes claim their exact cards first, so another unit can't take one of them
+  for(const u of F.filter(u=>u.type==='sflush').concat(F.filter(u=>u.type!=='sflush'))){if(u.type==='sflush'){if(u.cards.every(c=>pool.some(x=>x.id===c.id))){out.push(u);const ids=new Set(u.cards.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}continue;}
     const cs=pick(pool,needsOf(u));if(cs){out.push(u);const ids=new Set(cs.map(c=>c.id));pool=pool.filter(c=>!ids.has(c.id));}}
   if(pool.length)out.push(...finalize(dfs(countsOf(pool)).list));out.sf=null;return out;}
 const playSig=cs=>{const c=classify(cs);return (c&&c.type==='sflush'?'f'+c.suit:'')+cs.map(x=>x.r).sort((a,b)=>a-b).join(',');};
@@ -487,7 +488,14 @@ function planVariants(hand){const out=[],seen=new Set();
     const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
     const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
     out.push({name,plan:pl,plays});}
-  return out;}
+  // every way to keep a straight flush (shorter runs and different windows too), with the rest planned around it: the 3 cheapest
+  const sfv=[];for(const run of sfRuns(hand))for(let lo=run.lo;lo<=run.hi-4;lo++)for(let hi=lo+4;hi<=run.hi;hi++){
+    const cards=sfCards(hand,run.s,lo,hi);if(!cards)continue;const ids=new Set(cards.map(c=>c.id));MEMO=new Map();
+    const pl=finalize(dfs(countsOf(hand.filter(c=>!ids.has(c.id)))).list);pl.push({type:'sflush',top:hi,lo,s:run.s,cards});pl.sf=ids;pl.cost+=unitCost('sflush');
+    const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
+    const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
+    sfv.push({name:RN[lo]+'\u2013'+RN[hi]+' '+SUIT[run.s]+' straight flush kept',plan:pl,plays});}
+  MEMO=new Map();sfv.sort((a,b)=>a.plan.cost-b.plan.cost);return out.concat(sfv.slice(0,3));}
 function arrangeSearch(G,p){const V=planVariants(G.hands[p]);G=cloneG(G);const S={V,tot:V.map(()=>0),n:V.map(()=>0),done:0};
   const mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
   S.step=k=>{if(V.length<2)return;for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
