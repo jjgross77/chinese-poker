@@ -1090,29 +1090,38 @@ function layoutHand(){
   for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0" title="Select this bomb">Bomb · '+esc(g.label)+' <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
     g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key);});x+=gw(g)+gap;}
   const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+ch+12:lab;
-  const gaps=new Set(G.gaps||[]),gapW=Math.round(cw*.3);GRP=[];
-  const gapsIn=(a,b)=>{let k=0;for(let i=a+1;i<b;i++)if(gaps.has(main[i].id))k++;return k;};
+  // Groups are explicit (G.ugroups): each is shown together, sorted by rank, with a bracket; every other card is loose (no bracket).
+  const gapW=Math.round(cw*.3);GRP=[];
+  const inMain=new Set(main.map(c=>c.id)),mid={};for(const c of main)mid[c.id]=c;
+  G.ugroups=(G.ugroups||[]).map(g=>g.filter(id=>inMain.has(id))).filter(g=>g.length>1);
+  const gOf={};G.ugroups.forEach((g,gi)=>g.forEach(id=>gOf[id]=gi));
+  const units=[],done=new Set();
+  for(const c of main){if(c.id in gOf){const gi=gOf[c.id];if(done.has(gi))continue;done.add(gi);units.push({gi,cards:sortCards(G.ugroups[gi].map(id=>mid[id]))});}else units.push({gi:-1,cards:[c]});}
+  const disp=[],gapBefore=[],unitStart=[];
+  units.forEach((u,k)=>{const sep=k>0&&(u.gi>=0||units[k-1].gi>=0);u.cards.forEach((c,j)=>{if(j===0)unitStart.push(disp.length);disp.push(c);gapBefore.push(j===0&&sep);});});
+  // keep the stored order in step with what's shown, so dragging works on what you see
+  {const shown=disp.map(c=>c.id),rest=G.order0.filter(id=>!inMain.has(id));G.order0=shown.concat(rest);}
+  const gapsIn=(a,b)=>{let k=0;for(let i=a+1;i<b;i++)if(gapBefore[i])k++;return k;};
   let rows=1,step=n>1?Math.min(cw+4,(Wm-cw-gapsIn(0,n)*gapW)/(n-1)):0;
   if(step<cw*.42&&n>10)rows=2;
-  // where the second row starts: at the group boundary nearest the middle, so no group is split across rows
+  // the second row starts at the unit boundary nearest the middle, so a group is never split across rows
   let brk=rows>1?Math.ceil(n/2):n;
-  if(rows>1&&gaps.size){let best=-1,bd=1e9;for(let i=1;i<n;i++)if(gaps.has(main[i].id)&&Math.abs(i-n/2)<bd&&Math.abs(i-n/2)<=n*0.2){bd=Math.abs(i-n/2);best=i;}if(best>0)brk=best;}
+  if(rows>1){let bd=1e9;for(const i of unitStart)if(i>0&&Math.abs(i-n/2)<bd){bd=Math.abs(i-n/2);brk=i;}}
   const rowOf=i=>i>=brk?1:0,colOf=i=>i>=brk?i-brk:i;
-  const per=Math.max(1,Math.max(brk,n-brk));let mg=0;mg=Math.max(gapsIn(0,brk),rows>1?gapsIn(brk,n):0);
+  const per=Math.max(1,Math.max(brk,n-brk));const mg=Math.max(gapsIn(0,brk),rows>1?gapsIn(brk,n):0);
   step=per>1?Math.min(cw+4,(Wm-cw-mg*gapW)/(per-1)):0;
-  if(rows>1&&gaps.size)y0+=14; // room for the top row's brackets, drawn above it
+  const anyG=units.some(u=>u.gi>=0);
+  if(rows>1&&anyG)y0+=14; // room for the top row's brackets, drawn above it
   const rowH=cw*.8,pos=[];
-  let gx=0;main.forEach((c,i)=>{const row=rowOf(i),col=colOf(i);if(col===0)gx=0;else if(gaps.has(c.id))gx+=gapW;
+  let gx=0;disp.forEach((c,i)=>{const row=rowOf(i),col=colOf(i);if(col===0)gx=0;else if(gapBefore[i])gx+=gapW;
     const x=x0+col*step+gx,y=y0+row*rowH;pos.push({id:c.id,x,y});html+=cardEl(c,'',x,y,i,false);});
-  HL={cw,ch,step,per,rows,rowH,n,x0,y0,ids:main.map(c=>c.id),pos};window.__hand=G.hands[0];
-  // a quiet bracket under each group of cards (groups are separated by the gaps)
-  if(gaps.size){let st=0;const seg=(a,b)=>{if(b-a>=1){const up=rows>1&&rowOf(a)===0,L=pos[a].x+3,Rr=pos[b].x+cw-3,y=up?pos[a].y-16:pos[b].y+ch+2;GRP.push(main.slice(a,b+1).map(c=>c.id));
-      const segIds=main.slice(a,b+1).map(c=>c.id),mine=(G.ugroups||[]).some(g=>segIds.every(id=>g.includes(id)));
-      const bad=mine&&!classify(main.slice(a,b+1)); // a group you made that isn't a playable hand gets a dashed, warm bracket
-      html+='<div class="gline'+(up?' up':'')+(bad?' bad':'')+'" role="button" tabindex="0" aria-label="Select this group'+(bad?' (not a playable hand)':'')+'"'+(bad?' title="Not a playable hand together"':'')+' data-g="'+(GRP.length-1)+'" style="left:'+L+'px;top:'+y+'px;width:'+(Rr-L)+'px"></div>';}};
-    for(let i=1;i<=n;i++){const newRow=i<n&&i===brk&&rows>1;if(i===n||newRow||gaps.has(main[i].id)){seg(st,i-1);st=i;}}}
+  HL={cw,ch,step,per,rows,rowH,n,x0,y0,ids:disp.map(c=>c.id),pos};window.__hand=G.hands[0];
+  // a quiet bracket under each group; a group that isn't a playable hand gets a dashed, warm bracket
+  units.forEach((u,k)=>{if(u.gi<0)return;const a=unitStart[k],b=a+u.cards.length-1,up=rows>1&&rowOf(a)===0,L=pos[a].x+3,Rr=pos[b].x+cw-3,y=up?pos[a].y-16:pos[b].y+ch+2;
+    GRP.push(u.cards.map(c=>c.id));const bad=!classify(u.cards);
+    html+='<div class="gline'+(up?' up':'')+(bad?' bad':'')+'" role="button" tabindex="0" aria-label="Select this group'+(bad?' (not a playable hand)':'')+'"'+(bad?' title="Not a playable hand together"':'')+' data-g="'+(GRP.length-1)+'" style="left:'+L+'px;top:'+y+'px;width:'+(Rr-L)+'px"></div>';});
   window.__grp=GRP;
-  el.style.height=(y0+ch+(rows-1)*rowH+(gaps.size?20:0))+'px';el.style.setProperty('--cw',cw+'px');
+  el.style.height=(y0+ch+(rows-1)*rowH+(anyG?20:0))+'px';el.style.setProperty('--cw',cw+'px');
   el.innerHTML=html;
   const live=(G.broken||[]).filter(k=>{const h=G.hands[0];if(k[0]==='k'){const r=+k.slice(1);return h.filter(c=>c.r===r).length>=4;}const [su,lo]=k.slice(1).split('-').map(Number);return sfRuns(h).some(x=>x.s===su&&x.lo<=lo&&x.hi>=lo+4);});
   $('bRegroup').hidden=!(S.bombs&&(live.length||G.arranged));
@@ -1243,29 +1252,35 @@ hand.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
   const X=e.clientX-r.left,Y=e.clientY-r.top;let near=0,nd=1e9;
   HL.pos.forEach((q,i)=>{const d=Math.abs(q.x+HL.cw/2-X)+2*Math.abs(q.y+HL.ch/2-Y);if(d<nd){nd=d;near=i;}});
   const after=HL.pos.length&&X>HL.pos[near].x+HL.cw/2?1:0;
-  G.gaps=(G.gaps||[]).filter(i=>i!==d.id);G.ugroups=(G.ugroups||[]).map(g=>g.filter(i=>i!==d.id));
+  G.ugroups=(G.ugroups||[]).map(g=>g.filter(i=>i!==d.id)).filter(g=>g.length>1);
   if(d.bomb){const grp=findBombs(G.hands[0]).groups.find(g=>g.key===d.bomb);breakBomb(d.bomb);
     // if the cards left behind still make a bomb (e.g. 4-9 flush minus the 9 = 4-8 flush), keep them together
     if(grp){const left=grp.cards.filter(c=>c.id!==d.id),cb=left.length>=4&&classify(left);if(cb&&cb.bomb)G.ubombs=(G.ubombs||[]).concat([left.map(c=>c.id)]);}
     if(y<-HL.ch*0.5){render();return;}}
   const ids=HL.ids.filter(i=>i!==d.id),o=G.order0;let idx=near+after;if(HL.ids.indexOf(d.id)>=0&&HL.ids.indexOf(d.id)<near+after)idx--;idx=Math.max(0,Math.min(ids.length,idx));
   o.splice(o.indexOf(d.id),1);const tgt=ids[Math.min(idx,ids.length-1)];
-  if(tgt===undefined)o.push(d.id);else{const ti=o.indexOf(tgt);o.splice(idx>=ids.length?ti+1:ti,0,d.id);}render();});
+  if(tgt===undefined)o.push(d.id);else{const ti=o.indexOf(tgt);o.splice(idx>=ids.length?ti+1:ti,0,d.id);}
+  // dropped inside a group: it joins that group. Dropped at a group's edge: it joins only if that makes a playable hand.
+  {const gOf=id=>(G.ugroups||[]).find(g=>g.includes(id)),L=idx>0?gOf(ids[idx-1]):null,R=idx<ids.length?gOf(ids[idx]):null;
+    const byId={};for(const c of G.hands[0])byId[c.id]=c;const ok=g=>!!classify(g.concat([d.id]).map(i=>byId[i]));
+    let join=null;if(L&&L===R)join=L;else for(const g of [L,R])if(g&&ok(g)){join=g;break;}
+    if(join){join.push(d.id);const rs=G.hands[0].find(c=>c.id===d.id);if(rs)G.broken=(G.broken||[]).filter(k=>k!=='k'+rs.r);}}
+  render();});
 hand.addEventListener('pointercancel',()=>{if(drag){drag=null;render();}});
 $('bGroup').onclick=()=>{const ids=G.order0.filter(id=>sel.has(id));
   const cb=classify(G.hands[0].filter(c=>sel.has(c.id)));
   G.ugroups=(G.ugroups||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>1);
-  if(cb&&cb.bomb&&S.bombs){G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length).concat([ids]);G.gaps=(G.gaps||[]).filter(i=>!sel.has(i));sel.clear();render();
-    $('status').className='status ok';$('status').textContent='That\u2019s a bomb: '+describe(cb)+'. Moved it to your bombs.';return;}if(ids.length>1){G.ugroups.push(ids);const rs=new Set(G.hands[0].filter(c=>sel.has(c.id)).map(c=>'k'+c.r));G.broken=(G.broken||[]).filter(k=>!rs.has(k));G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>=4);}G.order0=G.order0.filter(id=>!sel.has(id)).concat(ids);G.gaps=(G.gaps||[]).filter(i=>!sel.has(i)).concat(ids.length?[ids[0]]:[]);sel.clear();render();
+  if(cb&&cb.bomb&&S.bombs){G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length).concat([ids]);sel.clear();render();
+    $('status').className='status ok';$('status').textContent='That\u2019s a bomb: '+describe(cb)+'. Moved it to your bombs.';return;}if(ids.length>1){G.ugroups.push(ids);const rs=new Set(G.hands[0].filter(c=>sel.has(c.id)).map(c=>'k'+c.r));G.broken=(G.broken||[]).filter(k=>!rs.has(k));G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>=4);}G.order0=G.order0.filter(id=>!sel.has(id)).concat(ids);sel.clear();render();
   if(ids.length>1&&!cb)toast('Grouped, but those '+ids.length+' cards aren\u2019t a playable hand together.');};
 function arrangeBy(plays,msg){const hand=G.hands[0];
   const rankT={straight:0,pairs:1,triples:2,fullhouses:3,fullhouse:4,triple:5,pair:6,single:7,bomb:8,sflush:8};
   plays.sort((a,b)=>rankT[a.combo.type]-rankT[b.combo.type]||a.combo.top-b.combo.top);
   // the bomb area shows exactly the plan's bombs (no re-detection that could steal cards from the plan's plays)
-  G.ubombs=plays.filter(x=>x.combo.bomb).map(x=>x.cards.map(c=>c.id));G.broken=[];G.ugroups=[];G.arranged=true;
-  const seen=new Set(),order=[],gaps=[];for(const x of plays){const ids=x.cards.map(c=>c.id).filter(i=>!seen.has(i));if(!ids.length)continue;gaps.push(ids[0]);ids.forEach(i=>{seen.add(i);order.push(i);});}
-  for(const c of hand)if(!seen.has(c.id)){order.push(c.id);gaps.push(c.id);}
-  G.order0=order;G.gaps=gaps;sel.clear();render();
+  G.ubombs=plays.filter(x=>x.combo.bomb).map(x=>x.cards.map(c=>c.id));G.broken=[];G.arranged=true;
+  const seen=new Set(),order=[],grps=[];for(const x of plays){const ids=x.cards.map(c=>c.id).filter(i=>!seen.has(i));if(!ids.length)continue;if(!x.combo.bomb&&ids.length>1)grps.push(ids);ids.forEach(i=>{seen.add(i);order.push(i);});}
+  for(const c of hand)if(!seen.has(c.id))order.push(c.id);
+  G.order0=order;G.ugroups=grps;sel.clear();render();
   G.arrNote=msg;render();}
 let busy=false;
 function think(make,budget,done,key){ // run a search in small slices, then hand back the result
@@ -1282,8 +1297,8 @@ $('bArrange').onclick=()=>{if(busy)return;
 let ALTS=[];
 $('balt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=ALTS[+b.dataset.i];if(!a)return;
   G.broken=(G.broken||[]).filter(k=>!a.unbrk.includes(k)).concat(a.brk);render();});
-$('bRegroup').onclick=()=>{G.broken=[];G.ugroups=[];G.arranged=false;render();};
-$('bSort').onclick=()=>{G.gaps=[];G.ugroups=[];G.arranged=false;G.ubombs=[];const rk={};for(const c of G.hands[0])rk[c.id]=c;G.order0.sort((a,b)=>rk[a].r-rk[b].r||rk[a].s-rk[b].s||a-b);render();};
+$('bRegroup').onclick=()=>{const c=countsOf(G.hands[0]),byId={};for(const x of G.hands[0])byId[x.id]=x;G.broken=[];G.ugroups=(G.ugroups||[]).filter(g=>!g.some(id=>byId[id]&&c[byId[id].r]>=4));G.arranged=false;render();};
+$('bSort').onclick=()=>{G.ugroups=[];G.arranged=false;G.ubombs=[];const rk={};for(const c of G.hands[0])rk[c.id]=c;G.order0.sort((a,b)=>rk[a].r-rk[b].r||rk[a].s-rk[b].s||a-b);render();};
 $('hand').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){const c=e.target.closest('.card');if(c){e.preventDefault();const id=+c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render();const n=$('hand').querySelector('[data-id="'+id+'"]');n&&n.focus();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('.modal.open')){if(!$('mEnd').classList.contains('open'))closeAll();}else{sel.clear();render();}}});
 $('bClear').onclick=()=>{sel.clear();render();};
