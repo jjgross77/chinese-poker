@@ -125,7 +125,7 @@ let MEMO=new Map();
 function dfs(c){
   let r=0;while(r<13&&!c[r])r++;
   if(r===13)return {cost:0,list:[]};
-  const key=c.join('')+(TUNE.bombBig?'|'+TUNE.bombBig:'')+(TUNE.dfsFH?'|F':'');const hit=MEMO.get(key);if(hit)return hit;
+  const key=c.join('')+(TUNE.dfsFHs?'|H':'')+(TUNE.bombBig?'|'+TUNE.bombBig:'')+(TUNE.dfsFH?'|F':'');const hit=MEMO.get(key);if(hit)return hit;
   let best=null;
   const tryC=(combo,ranks,m)=>{for(const x of ranks)c[x]-=m;const sub=dfs(c);for(const x of ranks)c[x]+=m;
     const tot=unitCost(combo.type,combo.top,combo.m)+sub.cost;if(!best||tot<best.cost)best={cost:tot,list:[combo].concat(sub.list)};};
@@ -139,6 +139,13 @@ function dfs(c){
       const tot=unitCost('fullhouse',r)+sub.cost;if(tot<best.cost)best={cost:tot,list:[{type:'fullhouse',top:r,lo:r,m:3,pair:q}].concat(sub.list)};}
     if((m0===2||m0===3)&&r<=pmax)for(let q=r+1;q<=12;q++)if(c[q]===3){c[r]-=2;c[q]-=3;const sub=dfs(c);c[r]+=2;c[q]+=3;
       const tot=unitCost('fullhouse',q)+sub.cost;if(tot<best.cost)best={cost:tot,list:[{type:'fullhouse',top:q,lo:q,m:3,pair:r}].concat(sub.list)};}}
+  if(TUNE.dfsFHs&&!TUNE.noFH&&m0===3&&r<=10&&c[r+1]===3){ // consecutive full houses as one play: runs of exact triples plus one pair each
+    let L=1;while(r+L<=11&&c[r+L]===3)L++;
+    for(let len=2;len<=Math.min(L,3);len++){const hi=r+len-1,Q=[];for(let q=hi+1;q<=(TUNE.fhsTop??11);q++)if(c[q]===2||c[q]===3)Q.push(q);
+      const pick=(start,chosen)=>{if(chosen.length===len){for(let x=r;x<=hi;x++)c[x]-=3;for(const q of chosen)c[q]-=2;const sub=dfs(c);for(let x=r;x<=hi;x++)c[x]+=3;for(const q of chosen)c[q]+=2;
+          const tot=unitCost('fullhouses',hi,3)+sub.cost;if(tot<best.cost)best={cost:tot,list:[{type:'fullhouses',top:hi,lo:r,m:3,k:len,pairsR:chosen.slice()}].concat(sub.list)};return;}
+        for(let i=start;i<Q.length;i++){chosen.push(Q[i]);pick(i+1,chosen);chosen.pop();}};
+      pick(0,[]);}}
   if(r<=11)for(const [m,minL,type] of [[1,5,'straight'],[2,2,'pairs'],[3,2,'triples']]){
     if(c[r]<m)continue;let L=0;while(r+L<=11&&c[r+L]>=m)L++;
     for(let len=minL;len<=L;len++){const rs=[];for(let i=0;i<len;i++)rs.push(r+i);tryC({type,top:r+len-1,lo:r,m},rs,m);}}
@@ -303,7 +310,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
