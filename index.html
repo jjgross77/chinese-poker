@@ -1314,7 +1314,7 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
     if(C)det+=' Expert then re-checked '+esc(pname(C.cands[1]))+' against Sharp\u2019s '+esc(pname(C.cands[0]))+' on '+C.done+' fresh deals: '+(v(C,1)-v(C,0)>=0?'+':'')+(v(C,1)-v(C,0)).toFixed(0)+' (±'+C.se(1).toFixed(0)+'), '+(best===C.cands[1]?'so it switched':'not clearly better, so it kept Sharp\u2019s play')+'.';
     // only change the selection if you haven't changed it yourself while the hint was thinking
     const untouched=selSig()===sel0,shown=untouched?selectPlay(best):(best?alignToMine(best):null);G.hintBest=best;
-    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than Sharp\u2019s '+esc(pname(h0))+'</span>';
+    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than '+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
     hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
 $('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
