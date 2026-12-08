@@ -551,9 +551,12 @@ function layoutHand(){
   G.ugroups=(G.ugroups||[]).map(g=>g.filter(id=>inMain.has(id))).filter(g=>g.length>1);
   const gOf={};G.ugroups.forEach((g,gi)=>g.forEach(id=>gOf[id]=gi));
   const units=[],done=new Set();
-  for(const c of main){if(c.id in gOf){const gi=gOf[c.id];if(done.has(gi))continue;done.add(gi);units.push({gi,cards:sortCards(G.ugroups[gi].map(id=>mid[id]))});}else units.push({gi:-1,cards:[c]});}
+  // loose cards that happen to make a playable hand together get a bracket too
+  const loose=main.filter(c=>!(c.id in gOf)),autoG=loose.length>1&&!!classify(loose);let autoDone=false;
+  for(const c of main){if(c.id in gOf){const gi=gOf[c.id];if(done.has(gi))continue;done.add(gi);units.push({gi,cards:sortCards(G.ugroups[gi].map(id=>mid[id]))});}
+    else if(autoG){if(!autoDone){autoDone=true;units.push({gi:'auto',cards:sortCards(loose.slice())});}}else units.push({gi:-1,cards:[c]});}
   const disp=[],gapBefore=[],unitStart=[];
-  units.forEach((u,k)=>{const sep=k>0&&(u.gi>=0||units[k-1].gi>=0);u.cards.forEach((c,j)=>{if(j===0)unitStart.push(disp.length);disp.push(c);gapBefore.push(j===0&&sep);});});
+  units.forEach((u,k)=>{const sep=k>0&&(u.gi!==-1||units[k-1].gi!==-1);u.cards.forEach((c,j)=>{if(j===0)unitStart.push(disp.length);disp.push(c);gapBefore.push(j===0&&sep);});});
   // keep the stored order in step with what's shown, so dragging works on what you see
   {const shown=disp.map(c=>c.id),rest=G.order0.filter(id=>!inMain.has(id));G.order0=shown.concat(rest);}
   const gapsIn=(a,b)=>{let k=0;for(let i=a+1;i<b;i++)if(gapBefore[i])k++;return k;};
@@ -565,14 +568,14 @@ function layoutHand(){
   const rowOf=i=>i>=brk?1:0,colOf=i=>i>=brk?i-brk:i;
   const per=Math.max(1,Math.max(brk,n-brk));const mg=Math.max(gapsIn(0,brk),rows>1?gapsIn(brk,n):0);
   step=per>1?Math.min(cw+4,(Wm-cw-mg*gapW)/(per-1)):0;
-  const anyG=units.some(u=>u.gi>=0);
+  const anyG=units.some(u=>u.gi!==-1);
   if(rows>1&&anyG)y0+=14; // room for the top row's brackets, drawn above it
   const rowH=cw*.8,pos=[];
   let gx=0;disp.forEach((c,i)=>{const row=rowOf(i),col=colOf(i);if(col===0)gx=0;else if(gapBefore[i])gx+=gapW;
     const x=x0+col*step+gx,y=y0+row*rowH;pos.push({id:c.id,x,y});html+=cardEl(c,'',x,y,i,false);});
   HL={cw,ch,step,per,rows,rowH,n,x0,y0,ids:disp.map(c=>c.id),pos};window.__hand=G.hands[0];
   // a quiet bracket under each group; a group that isn't a playable hand gets a dashed, warm bracket
-  units.forEach((u,k)=>{if(u.gi<0)return;const a=unitStart[k],b=a+u.cards.length-1,up=rows>1&&rowOf(a)===0,L=pos[a].x+3,Rr=pos[b].x+cw-3,y=up?pos[a].y-16:pos[b].y+ch+2;
+  units.forEach((u,k)=>{if(u.gi===-1)return;const a=unitStart[k],b=a+u.cards.length-1,up=rows>1&&rowOf(a)===0,L=pos[a].x+3,Rr=pos[b].x+cw-3,y=up?pos[a].y-16:pos[b].y+ch+2;
     GRP.push(u.cards.map(c=>c.id));const bad=!classify(u.cards);
     html+='<div class="gline'+(up?' up':'')+(bad?' bad':'')+'" role="button" tabindex="0" aria-label="Select this group'+(bad?' (not a playable hand)':'')+'"'+(bad?' title="Not a playable hand together"':'')+' data-g="'+(GRP.length-1)+'" style="left:'+L+'px;top:'+y+'px;width:'+(Rr-L)+'px"></div>';});
   window.__grp=GRP;
