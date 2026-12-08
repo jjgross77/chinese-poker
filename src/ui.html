@@ -784,11 +784,15 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
   expertPick(G,0,2000,400,()=>run===hintRun&&G===G0&&hintKey()===k0,({best,X,C})=>{
     const v=(S,i)=>S.tot[i]/Math.max(1,S.n[i]);
     const opts=X.cands.map((c,i)=>({c,v:v(X,i)})).sort((a,b)=>b.v-a.v);
-    let det=X.cands.length<2?'':'Expected score this hand over '+X.done+' guessed deals: '+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+(o.v>=0?'+':'')+o.v.toFixed(0)).join(' · ')+'.';
-    if(C)det+=' Expert then re-checked '+esc(pname(C.cands[1]))+' against Sharp\u2019s '+esc(pname(C.cands[0]))+' on '+C.done+' fresh deals: '+(v(C,1)-v(C,0)>=0?'+':'')+(v(C,1)-v(C,0)).toFixed(0)+' (±'+C.se(1).toFixed(0)+'), '+(best===C.cands[1]?'so it switched':'not clearly better, so it kept Sharp\u2019s play')+'.';
+    // with the game score in play, Expert ranks plays by its chance of winning the game; show that, with the hand's expected points
+    const GAx=X.GA,pts=(S,i)=>S.pts[i]/Math.max(1,S.n[i]),wp=(S,i)=>S.wp[i]/Math.max(1,S.n[i]);
+    const fmt=(S,i)=>GAx?Math.round(100*wp(S,i))+'% to win the game ('+(pts(S,i)>=0?'+':'')+pts(S,i).toFixed(0)+' pts)':(v(S,i)>=0?'+':'')+v(S,i).toFixed(0);
+    let det=X.cands.length<2?'':(GAx?'Over '+X.done+' guessed deals: ':'Expected score this hand over '+X.done+' guessed deals: ')+opts.slice(0,5).map(o=>esc(cap(pname(o.c)))+' '+fmt(X,X.cands.indexOf(o.c))).join(' · ')+'.';
+    const gapTxt=S=>GAx?((wp(S,1)-wp(S,0))*100>=0?'+':'')+((wp(S,1)-wp(S,0))*100).toFixed(1)+' points of win chance':(v(S,1)-v(S,0)>=0?'+':'')+(v(S,1)-v(S,0)).toFixed(0)+' (±'+S.se(1).toFixed(0)+')';
+    if(C)det+=' Expert then re-checked '+esc(pname(C.cands[1]))+' against Sharp\u2019s '+esc(pname(C.cands[0]))+' on '+C.done+' fresh deals: '+gapTxt(C)+', '+(best===C.cands[1]?'so it switched':'not clearly better, so it kept Sharp\u2019s play')+'.';
     // only change the selection if you haven't changed it yourself while the hint was thinking
     const untouched=selSig()===sel0,shown=untouched?selectPlay(best):(best?alignToMine(best):null);G.hintBest=best;
-    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than '+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
+    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· '+(GAx?'+'+Math.max(0.1,(wp(C,1)-wp(C,0))*100).toFixed(1)+'% chance to win the game vs ':'about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than ')+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
     hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
 $('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});

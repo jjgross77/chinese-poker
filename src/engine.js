@@ -457,7 +457,7 @@ function expertSearch(G,p,only){const S0=expertSearch0(G,p,only),st=S0.step;
   // playouts may model opponents as a little noisy (TUNE.xNoise), separately from how the bots really play
   S0.step=k=>{const n=TUNE.noise;if(TUNE.xNoise!=null)TUNE.noise=TUNE.xNoise;try{st(k);}finally{TUNE.noise=n;}};return S0;}
 function expertSearch0(G,p,only){
-  const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const GA=gameOn(G);const S={cands,sharp,tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
+  const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const GA=gameOn(G);const S={cands,sharp,GA,pts:cands.map(()=>0),wp:cands.map(()=>0),tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
   const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
   const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
   S.step=k=>{if(cands.length<2)return;
@@ -468,7 +468,7 @@ function expertSearch0(G,p,only){
         if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
         while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
         const r=H.result?H.result.rows[p]:null;let v=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);
-        if(GA&&H.result)v=TUNE.gaK*winP(G.scores.map((x,q)=>x+H.result.rows[q].total),p,G.target)+(H.result.first===p?TUNE.xLead:0);S.tot[ci]+=v;S.n[ci]++;S.last[ci]=v;});
+        S.pts[ci]+=r?r.total:0;if(GA&&H.result){const w=winP(G.scores.map((x,q)=>x+H.result.rows[q].total),p,G.target);S.wp[ci]+=w;v=TUNE.gaK*w+(H.result.first===p?TUNE.xLead:0);}S.tot[ci]+=v;S.n[ci]++;S.last[ci]=v;});
       if(si0>=0)cands.forEach((c,ci)=>{const d=S.last[ci]-S.last[si0];S.dsum[ci]+=d;S.dsq[ci]+=d*d;});
       S.done++;}};
   // uncertainty of (option minus Sharp's choice), from the paired results
