@@ -350,7 +350,8 @@ function extraPause(){if(seenK>G.log.length)seenK=0;let x=0;
       x=Math.max(x,Math.min(6,n-1)*120+(big?800:0));}
     else if(e.t==='call'||e.t==='out')x=Math.max(x,800);}
   seenK=G.log.length;return Math.min(1500,x)*delay()/1300;}
-function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0){const x=extraPause();if(G.levels[G.turn]==='expert'){paceT=performance.now()+delay()+x;timer=setTimeout(botStep,150);}else timer=setTimeout(botStep,delay()+x);}}
+function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0){const x=extraPause(),base=delay()*(G.hands[G.turn].length<4?0.6:1); // with 3 or fewer cards (so no bombs) there's little to weigh: play quicker
+  if(G.levels[G.turn]==='expert'){paceT=performance.now()+base+x;timer=setTimeout(botStep,150);}else timer=setTimeout(botStep,base+x);}}
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
     const G0=G,call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,'sharp');
