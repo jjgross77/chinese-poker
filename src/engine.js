@@ -310,7 +310,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -435,8 +435,12 @@ function botCall(G,p,level){
     return p0-TUNE.vsCall*callers>=need;}
   if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
   return pl.cost-lead<thr;}
+function goOutNow(G,p){if(!TUNE.goOutN)return null;const h=G.hands[p],minO=Math.min(...[0,1,2].filter(q=>q!==p&&!G.out[q]).map(q=>G.hands[q].length));
+  if(minO>TUNE.goOutN)return null;const k=classify(h);return k&&(!G.trick.top||beats(k,G.trick.top))&&!(G.need3D&&!h.some(c=>c.r===0&&c.s===3))?h.slice():null;}
 function botAct(G,p){const lv=G.levels[p];
   const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
+  // go out now when it's possible and an opponent is getting close (10 cards or fewer): waiting for more points risks the finish
+  if(lv==='sharp'||lv==='expert'){const go=goOutNow(G,p);if(go)return {call,cards:go};}
   // Medium: thinks like Sharp most of the time, but sometimes just makes the simple, obvious play
   if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);const b=S.best();
     // the best of many noisy options looks better than it is: re-check it against Sharp's choice on fresh deals

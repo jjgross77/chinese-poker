@@ -355,6 +355,7 @@ function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
     const G0=G,call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,'sharp');
+    const go=goOutNow(G,p);if(go){timer=setTimeout(()=>finishBot(p,{call,cards:go}),Math.max(0,paceT-performance.now()));return;}
     const k0=G.log.length;const ok=()=>G===G0&&G.turn===p&&G.phase==='play'&&G.log.length===k0;
     // Expert keeps the same pace as Sharp: it finishes thinking, then waits out whatever is left of the same pause
     expertPick(G,p,Math.max(700,delay()),TUNE.xDeals*2,ok,r=>{timer=setTimeout(()=>{if(ok())finishBot(p,{call,cards:r.best});},Math.max(0,paceT-performance.now()));},f=>timer=setTimeout(f,0));
