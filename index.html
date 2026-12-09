@@ -619,7 +619,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -777,6 +777,39 @@ function expertCands(G,p){
 function expertSearch(G,p,only){const S0=expertSearch0(G,p,only),st=S0.step;
   // playouts may model opponents as a little noisy (TUNE.xNoise), separately from how the bots really play
   S0.step=k=>{const n=TUNE.noise;if(TUNE.xNoise!=null)TUNE.noise=TUNE.xNoise;try{st(k);}finally{TUNE.noise=n;}};return S0;}
+// ---- guessing opponents' hands late in a hand ----
+// Real holdings late in a hand are far more coherent than random cards: with 5 cards left about half can go out in one play
+// (random: 1%). COH[n] = share of real n-card holdings that need 1, 2, 3... plays (your logged games and the bots').
+const COH={2:[0.609,0.391],3:[0.188,0.647,0.165],4:[0.777,0.126,0.085,0.012],5:[0.52,0.351,0.095,0.03,0.003],6:[0.168,0.608,0.148,0.06,0.016],
+  7:[0.09,0.463,0.367,0.032,0.048],8:[0.1,0.355,0.379,0.152,0.005,0.009],9:[0.009,0.444,0.303,0.171,0.06,0.013],10:[0.02,0.258,0.464,0.183,0.044,0.032]};
+// a random play of exactly s cards that the counts c allow, as [[rank,copies],...]
+function randPlayOfSize(c,s){const opts=[];
+  const kind=m=>{for(let r=0;r<13;r++)if(c[r]>=m)opts.push([[r,m]]);};
+  const run=(m,L)=>{for(let r=0;r+L-1<=11;r++){let ok=true;for(let x=r;x<r+L;x++)if(c[x]<m){ok=false;break;}if(ok){const a=[];for(let x=r;x<r+L;x++)a.push([x,m]);opts.push(a);}}};
+  const fh=L=>{for(let r=0;r+L-1<=11;r++){let ok=true;for(let x=r;x<r+L;x++)if(c[x]<3)ok=false;if(!ok)continue;
+    const Q=[];for(let q=0;q<13;q++)if((q<r||q>=r+L)&&c[q]>=2)Q.push(q);if(Q.length<L)continue;
+    for(let i=Q.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[Q[i],Q[j]]=[Q[j],Q[i]];}
+    const a=[];for(let x=r;x<r+L;x++)a.push([x,3]);for(const q of Q.slice(0,L))a.push([q,2]);opts.push(a);}};
+  switch(s){case 1:kind(1);break;case 2:kind(2);break;case 3:kind(3);break;case 4:kind(4);run(2,2);break;
+    case 5:run(1,5);fh(1);kind(5);break;case 6:run(1,6);run(2,3);run(3,2);kind(6);break;case 7:run(1,7);break;
+    case 8:run(1,8);run(2,4);break;case 9:run(1,9);run(3,3);break;case 10:run(1,10);run(2,5);fh(2);break;}
+  return opts.length?opts[Math.floor(RNG()*opts.length)]:null;}
+// n cards from pool built out of plays, with the number of plays drawn from COH; null if it can't be done
+function coherentHand(pool,n){const T=COH[n];if(!T)return null;let r=RNG(),k=1;for(;k<T.length;k++){r-=T[k-1];if(r<0)break;}
+  for(let tries=0;tries<12;tries++){const c=countsOf(pool),parts=[];let m=n,j=k,ok=true;
+    while(m>0){const s=j<=1?m:1+Math.floor(RNG()*Math.min(m-(j-1),10));const pl=randPlayOfSize(c,s);if(!pl){ok=false;break;}
+      for(const [rk,cnt] of pl)c[rk]-=cnt;parts.push(pl);m-=s;j--;}
+    if(!ok)continue;const byR={};for(const x of pool)(byR[x.r]=byR[x.r]||[]).push(x);
+    for(const rk in byR){const a=byR[rk];for(let i=a.length-1;i>0;i--){const j2=Math.floor(RNG()*(i+1));[a[i],a[j2]]=[a[j2],a[i]];}}
+    const hand=[];for(const pl of parts)for(const [rk,cnt] of pl)for(let i=0;i<cnt;i++)hand.push(byR[rk].pop());return hand;}
+  return null;}
+// Expert's guess at everyone's hands from the shuffled unseen cards u: an opponent with TUNE.xCoh or fewer cards gets a coherent hand
+function guessHands(G,p,u){
+  if(TUNE.xCoh){const small=[0,1,2].filter(q=>q!==p&&!G.out[q]&&G.hands[q].length>1&&G.hands[q].length<=TUNE.xCoh);
+    if(small.length){if(small.length===2&&RNG()<0.5)small.reverse();const q0=small[0],h=coherentHand(u,G.hands[q0].length);
+      if(h){const ids=new Set(h.map(c=>c.id)),rest=u.filter(c=>!ids.has(c.id));let o=0;
+        return G.hands.map((hh,q)=>{if(q===p)return hh.slice();if(q===q0)return h;const g=rest.slice(o,o+hh.length);o+=hh.length;return g;});}}}
+  let o=0;return G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});}
 function expertSearch0(G,p,only){
   const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const GA=gameOn(G);const S={cands,sharp,GA,pts:cands.map(()=>0),wp:cands.map(()=>0),tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
   const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
@@ -784,7 +817,7 @@ function expertSearch0(G,p,only){
   S.step=k=>{if(cands.length<2)return;
     for(let it=0;it<k;it++){ // one guessed deal, every candidate played out on it (same deal for all = fairer comparison)
       const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
-      let o=0;const guess=G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
+      const guess=guessHands(G,p,u);
       cands.forEach((cs,ci)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());
         if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
         while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
@@ -886,7 +919,7 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};
 
