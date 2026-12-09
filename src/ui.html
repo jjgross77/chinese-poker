@@ -551,10 +551,10 @@ function layoutHand(){
   G.ugroups=(G.ugroups||[]).map(g=>g.filter(id=>inMain.has(id))).filter(g=>g.length>1);
   const gOf={};G.ugroups.forEach((g,gi)=>g.forEach(id=>gOf[id]=gi));
   const units=[],done=new Set();
-  // loose cards that happen to make a playable hand together get a bracket too
+  // loose cards stay together, sorted by rank; if together they make a playable hand, they get a bracket too
   const loose=main.filter(c=>!(c.id in gOf)),autoG=loose.length>1&&!!classify(loose);let autoDone=false;
   for(const c of main){if(c.id in gOf){const gi=gOf[c.id];if(done.has(gi))continue;done.add(gi);units.push({gi,cards:sortCards(G.ugroups[gi].map(id=>mid[id]))});}
-    else if(autoG){if(!autoDone){autoDone=true;units.push({gi:'auto',cards:sortCards(loose.slice())});}}else units.push({gi:-1,cards:[c]});}
+    else if(autoG){if(!autoDone){autoDone=true;units.push({gi:'auto',cards:sortCards(loose.slice())});}}else if(!autoDone){autoDone=true;for(const x of sortCards(loose.slice()))units.push({gi:-1,cards:[x]});}}
   const disp=[],gapBefore=[],unitStart=[];
   units.forEach((u,k)=>{const sep=k>0&&(u.gi!==-1||units[k-1].gi!==-1);u.cards.forEach((c,j)=>{if(j===0)unitStart.push(disp.length);disp.push(c);gapBefore.push(j===0&&sep);});});
   // keep the stored order in step with what's shown, so dragging works on what you see
