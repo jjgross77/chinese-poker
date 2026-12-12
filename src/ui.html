@@ -363,7 +363,16 @@ function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   finishBot(p,botAct(G,p));}
 // Expert in two steps: search all options, then, if it wants to overrule Sharp, re-check just those two on fresh deals.
 // (The best of many noisy options always looks better than it is; the fresh check gives an honest margin.)
-function expertPick(G,p,budget,maxDeals,alive,done,later){const X=expertSearch(G,p),t0=performance.now();let C=null,t1=0;
+// the plays you've grouped (your groups, Arrange's groups and the bombs shown) that are legal now, so the hint compares them too
+function myGroupPlays(G){const hand=G.hands[0],byId={};for(const c of hand)byId[c.id]=c;const top=G.trick.top,out=[];
+  const sets=(GRP||[]).map(g=>g.map(id=>byId[id]).filter(Boolean));if(S.bombs)for(const b of findBombs(hand).groups)sets.push(b.cards);
+  for(const cs of sets){if(!cs.length||cs.length!==new Set(cs.map(c=>c.id)).size)continue;const k=classify(cs);if(!k)continue;
+    if(top&&!beats(k,top))continue;if(G.firstLead&&G.need3D&&!cs.some(is3D))continue;out.push(cs);}
+  return out;}
+function expertPick(G,p,budget,maxDeals,alive,done,later){
+  let only=null;if(p===0){const base=expertCands(G,0),key=cs=>cs?cs.map(c=>c.id).sort((a,b)=>a-b).join(','):'pass',have=new Set(base.cands.map(key));
+    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));if(extra.length)only={cands:base.cands.concat(extra),sharp:base.sharp};}
+  const X=expertSearch(G,p,only),t0=performance.now();let C=null,t1=0;
   const go=()=>{if(!alive())return;
     if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
       const b=X.best();if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}

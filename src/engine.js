@@ -541,7 +541,7 @@ function planVariants(hand){const out=[],seen=new Set();
     const cards=sfCards(hand,run.s,lo,hi);if(!cards)continue;const ids=new Set(cards.map(c=>c.id));MEMO=new Map();
     const pl=finalize(dfs(countsOf(hand.filter(c=>!ids.has(c.id)))).list);pl.push({type:'sflush',top:hi,lo,s:run.s,cards});pl.sf=ids;pl.cost+=unitCost('sflush');
     const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
-    const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
+    const sig=plays.map(x=>playSig(x.cards)).sort().join('|')+'#sf';if(seen.has(sig))continue;seen.add(sig); // ranks alone can't tell a straight flush from a plain straight
     sfv.push({name:RN[lo]+'\u2013'+RN[hi]+' '+SUIT[run.s]+' straight flush kept',plan:pl,plays});}
   MEMO=new Map();sfv.sort((a,b)=>a.plan.cost-b.plan.cost);return out.concat(sfv.slice(0,3));}
 function arrangeSearch(G,p){const V=planVariants(G.hands[p]);G=cloneG(G);const S={V,tot:V.map(()=>0),n:V.map(()=>0),done:0};

@@ -850,7 +850,7 @@ function planVariants(hand){const out=[],seen=new Set();
     const cards=sfCards(hand,run.s,lo,hi);if(!cards)continue;const ids=new Set(cards.map(c=>c.id));MEMO=new Map();
     const pl=finalize(dfs(countsOf(hand.filter(c=>!ids.has(c.id)))).list);pl.push({type:'sflush',top:hi,lo,s:run.s,cards});pl.sf=ids;pl.cost+=unitCost('sflush');
     const plays=planToPlays(hand,pl,false);if(plays.reduce((a,x)=>a+x.cards.length,0)!==hand.length)continue;
-    const sig=plays.map(x=>playSig(x.cards)).sort().join('|');if(seen.has(sig))continue;seen.add(sig);
+    const sig=plays.map(x=>playSig(x.cards)).sort().join('|')+'#sf';if(seen.has(sig))continue;seen.add(sig); // ranks alone can't tell a straight flush from a plain straight
     sfv.push({name:RN[lo]+'\u2013'+RN[hi]+' '+SUIT[run.s]+' straight flush kept',plan:pl,plays});}
   MEMO=new Map();sfv.sort((a,b)=>a.plan.cost-b.plan.cost);return out.concat(sfv.slice(0,3));}
 function arrangeSearch(G,p){const V=planVariants(G.hands[p]);G=cloneG(G);const S={V,tot:V.map(()=>0),n:V.map(()=>0),done:0};
@@ -982,7 +982,16 @@ function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   finishBot(p,botAct(G,p));}
 // Expert in two steps: search all options, then, if it wants to overrule Sharp, re-check just those two on fresh deals.
 // (The best of many noisy options always looks better than it is; the fresh check gives an honest margin.)
-function expertPick(G,p,budget,maxDeals,alive,done,later){const X=expertSearch(G,p),t0=performance.now();let C=null,t1=0;
+// the plays you've grouped (your groups, Arrange's groups and the bombs shown) that are legal now, so the hint compares them too
+function myGroupPlays(G){const hand=G.hands[0],byId={};for(const c of hand)byId[c.id]=c;const top=G.trick.top,out=[];
+  const sets=(GRP||[]).map(g=>g.map(id=>byId[id]).filter(Boolean));if(S.bombs)for(const b of findBombs(hand).groups)sets.push(b.cards);
+  for(const cs of sets){if(!cs.length||cs.length!==new Set(cs.map(c=>c.id)).size)continue;const k=classify(cs);if(!k)continue;
+    if(top&&!beats(k,top))continue;if(G.firstLead&&G.need3D&&!cs.some(is3D))continue;out.push(cs);}
+  return out;}
+function expertPick(G,p,budget,maxDeals,alive,done,later){
+  let only=null;if(p===0){const base=expertCands(G,0),key=cs=>cs?cs.map(c=>c.id).sort((a,b)=>a-b).join(','):'pass',have=new Set(base.cands.map(key));
+    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));if(extra.length)only={cands:base.cands.concat(extra),sharp:base.sharp};}
+  const X=expertSearch(G,p,only),t0=performance.now();let C=null,t1=0;
   const go=()=>{if(!alive())return;
     if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
       const b=X.best();if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
