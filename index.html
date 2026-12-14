@@ -226,7 +226,9 @@ button.sm{padding:0 12px;font-weight:400}
   .balt{font-size:12px}.balt button{min-height:30px;font-size:12px;padding:0 8px}
   .mywon{order:4}.hand{order:5;margin-top:12px}
   .acts{order:6;display:flex;gap:6px}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:46px}
-  .hint{display:none}.won.ov .card{margin-left:-15px}}
+  .hint{display:none}.won.ov .card{margin-left:-15px}
+  .form{grid-template-columns:minmax(0,1fr) minmax(150px,1.3fr);gap:8px 10px}.form label{font-size:15px;line-height:1.25}.form select,.form input[type=text]{width:100%;min-width:0}
+  .box{padding:16px 16px 14px}.box h2{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
 </style></head><body>
 <div id="app">
@@ -291,7 +293,7 @@ button.sm{padding:0 12px;font-weight:400}
     <label for="oBombs">Set my bombs apart</label><input type="checkbox" id="oBombs">
     <label for="oPrac">Practice mode: show hand strength</label><input type="checkbox" id="oPrac">
   </div>
-  <p class="note">The target and the call stake apply from the next deal; everything else applies now.</p>
+  <p class="note">Changes apply straight away.</p>
   <div class="row"><button id="sDone" class="go">Done</button></div></div></div>
 <div class="modal" id="mRules"><div class="box">
   <h2>How it plays</h2>
