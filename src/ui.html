@@ -120,6 +120,7 @@ button.danger:disabled:not(.called){opacity:.3;box-shadow:none}
 .card.bomb{border-color:#ff7a2f;box-shadow:inset 0 0 0 2px #ff7a2f,0 2px 4px rgba(0,0,0,.35)}
 button.blabel{z-index:300;position:absolute;min-height:0;height:20px;cursor:pointer;border:0;font:700 12px/20px Rubik,sans-serif;color:#2a1000;background:#ff9a52;border-radius:9px;padding:0 8px;white-space:nowrap}
 button.blabel:hover:not(:disabled){background:#ffb27a}
+button.blabel{display:inline-flex;align-items:center;gap:4px;overflow:hidden}button.blabel .bt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}button.blabel .bx{flex:none}
 .card .ix{position:absolute;left:3px;top:3px;font:800 calc(var(--cw,60px)*.34)/1 'Roboto Slab',serif;text-align:center;letter-spacing:-.07em}
 .card .ix span{display:block;font:400 calc(var(--cw,60px)*.32)/1.05 system-ui,sans-serif;letter-spacing:0}
 .card .pip{position:absolute;right:4px;bottom:3px;font-size:calc(var(--cw,60px)*.56);line-height:1}
@@ -197,18 +198,35 @@ button.sm{padding:0 12px;font-weight:400}
 .form select,.form input[type=text]{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;color:#1c1a1f}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
+/* ---- phones: everything on one screen, actions in the thumb zone ---- */
+.menubtn{display:none}
 @media(max-width:640px){
-  .top{gap:6px 10px;padding:6px 12px}.top h1{font-size:16px;width:100%}.sc{min-width:0;padding:3px 8px}.sc b{font-size:15px}
-  .table{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w e" "c c" "y y";gap:8px;padding:10px 12px 8px;box-shadow:inset 0 0 0 6px #3f1015}
-  .seat{padding:8px}.backs{height:40px}.back{width:28px;height:40px}.act{min-height:38px}.mini{--cw:28px}.med{--cw:40px}
-  .btns button{padding:0 11px}.status{font-size:14px}
-  .bar{grid-template-columns:1fr}.acts{justify-content:stretch}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:48px}.tools button{min-height:36px}}
-@media(max-width:640px){
-  body{overflow:auto}html,body{height:auto}#app{height:auto;min-height:100svh}
-  .table{grid-template-rows:auto auto auto;overflow:visible;box-shadow:none}
-  .center{overflow:visible}.trick{min-height:90px}
-  .you{position:sticky;bottom:0;z-index:5;background:#4a0f15;margin:0 -12px -8px;border-radius:14px 14px 0 0;padding:8px 12px 10px}
-  .hint{display:none}.btns button{min-height:40px;padding:0 10px}.won.ov .card{margin-left:-15px}}
+  html,body{height:100%;overflow:hidden}#app{height:100svh;display:flex;flex-direction:column}
+  .top{flex-wrap:nowrap;gap:6px;padding:6px 8px;position:relative}.top h1{display:none}
+  .scores{display:flex;gap:4px;flex:1;min-width:0}.sc{min-width:0;flex:1;padding:2px 7px;gap:0 6px}.sc span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc b{font-size:15px}
+  .hno{font-size:11px;white-space:nowrap;opacity:.8}
+  .menubtn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;font-size:20px;padding:0 8px}
+  .menu{display:none;position:absolute;top:calc(100% + 4px);right:6px;z-index:30;flex-direction:column;gap:4px;background:#2a0a0e;padding:8px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+  .menu.open{display:flex}.menu button{min-height:42px;justify-content:flex-start}
+  .table{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w e" "c c" "y y";gap:6px;padding:6px 8px 0;box-shadow:none;overflow:hidden}
+  /* opponents: one slim strip each; the turn shows as a coloured edge */
+  .seat{padding:5px 8px;gap:2px;min-height:0}.seat .ord,.seat .backs{display:none}.seat .who{font-size:15px}.seat .meta{font-size:12px}
+  .seat .act{min-height:28px}.mini{--cw:24px}.seat .won{display:none}.seat.nexts{border-color:rgba(255,215,120,.45)}
+  .center{min-height:0;overflow:hidden}.trick{min-height:0}.med{--cw:42px}.ctitle{font-size:13px}
+  /* your area: status, tools, notes, hand, then the main buttons at the bottom */
+  .you{display:flex;flex-direction:column;gap:5px;margin:0 -8px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;background:#4a0f15}
+  .bar{display:contents}
+  .status{order:1;font-size:13px}
+  .tools{order:2;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}
+  .tools button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
+  .hintline,.heval,.arrnote,.balt{order:3;font-size:12px;max-height:11vh;overflow:auto;padding:4px 8px}.heval b{font-size:13px}
+  .table{grid-template-rows:auto minmax(64px,1fr) fit-content(78%)}
+  .you{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .acts{position:sticky;bottom:calc(-8px - env(safe-area-inset-bottom));background:#4a0f15;padding:4px 0 calc(8px + env(safe-area-inset-bottom));margin-bottom:calc(-8px - env(safe-area-inset-bottom));z-index:400}
+  .balt{font-size:12px}.balt button{min-height:30px;font-size:12px;padding:0 8px}
+  .mywon{order:4}.hand{order:5;margin-top:12px}
+  .acts{order:6;display:flex;gap:6px}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:46px}
+  .hint{display:none}.won.ov .card{margin-left:-15px}}
 @media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
 </style></head><body>
 <div id="app">
@@ -216,7 +234,7 @@ button.sm{padding:0 12px;font-weight:400}
     <h1>Chinese Poker</h1>
     <div class="scores" id="scores"></div>
     <span class="hno" id="hno"></span>
-    <div class="menu"><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button><button id="bNew">New game</button></div>
+    <button id="bMenu" class="menubtn" aria-label="Menu" aria-expanded="false">☰</button><div class="menu" id="menu"><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button><button id="bNew">New game</button></div>
   </header>
   <main class="table">
     <section class="seat" id="s1"></section>
@@ -415,7 +433,7 @@ function render(){
     $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'');
     $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag" tabindex="0" data-lv="'+(LVDESC[G.levels[p]]?G.levels[p]:'sharp')+'" title="'+LVDESC[LVDESC[G.levels[p]]?G.levels[p]:'sharp']+'">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
       '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
-      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b>'+G.captured[p]+'</b> pts won</div>'+wonRow(p)+
+      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b>'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
       '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
   // centre
   let ch='';
@@ -486,7 +504,8 @@ function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimC
     if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;simLive=null;render();}};setTimeout(go,30);}
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
-function countTxt(n){return n>10?'More than 10 cards':n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
+const narrowUI=()=>matchMedia('(max-width:640px)').matches;
+function countTxt(n){return n>10?(narrowUI()?'11+ cards':'More than 10 cards'):n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
 function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
 function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip);
   return '<div class="prev">'+prev.map(x=>'<div class="pg"><span>'+esc(nm(x.p))+'</span><div class="won'+(x.cards.length>4?' ov':'')+'">'+x.cards.map(c=>cardHTML(c,'mini')).join('')+'</div></div>').join('')+'</div>';}
@@ -559,7 +578,7 @@ function layoutHand(){
   const stacked=B.groups.length&&(W<640||totB>W*.45);
   if(stacked&&totB-gap>W){bstep=Math.max(cw*.28,bstep*(W-B.groups.length*(cw+gap))/(totB-B.groups.length*(cw+gap)));totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);}
   let html='',x=0;
-  for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0" title="Select this bomb">Bomb · '+esc(g.label)+' <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
+  for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0;max-width:'+Math.round(gw(g)+gap-4)+'px" title="Select this bomb"><span class="bt">'+(W<480?'':'Bomb · ')+esc(g.label)+'</span> <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
     g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key);});x+=gw(g)+gap;}
   const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+ch+12:lab;
   // Groups are explicit (G.ugroups): each is shown together, sorted by rank, with a bracket; every other card is loose (no bracket).
@@ -821,6 +840,9 @@ let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>
   if(mid&&!newArm){$('bNew').textContent='Start over?';newArm=setTimeout(()=>{newArm=null;$('bNew').textContent='New game';},3000);return;}
   clearTimeout(newArm);newArm=null;$('bNew').textContent='New game';newMatch();};
 $('bLog').onclick=()=>$('log').classList.toggle('open');
+$('bMenu').onclick=e=>{e.stopPropagation();const m=$('menu'),o=!m.classList.contains('open');m.classList.toggle('open',o);$('bMenu').setAttribute('aria-expanded',o);};
+$('menu').addEventListener('click',()=>{$('menu').classList.remove('open');$('bMenu').setAttribute('aria-expanded','false');});
+document.addEventListener('click',e=>{if(!e.target.closest('#menu,#bMenu'))$('menu').classList.remove('open');});
 $('bSet').onclick=()=>{$('oTarget').value=S.target;$('oN1').value=S.n1;$('oN2').value=S.n2;$('oL1').value=S.l1;$('oL2').value=S.l2;$('oSpeed').value=S.speed;$('oShow').checked=S.show;$('oFour').checked=S.four;$('oStake').value=String(S.stake||50);$('oPrac').checked=S.practice;$('oMem').value=S.memory;$('oBombs').checked=S.bombs;$('mSet').classList.add('open');};
 $('sDone').onclick=()=>{S.target=+$('oTarget').value;S.n1=$('oN1').value.trim()||'Left';S.n2=$('oN2').value.trim()||'Right';S.l1=$('oL1').value;S.l2=$('oL2').value;S.speed=+$('oSpeed').value;S.show=$('oShow').checked;S.four=$('oFour').checked;S.stake=+$('oStake').value;S.practice=$('oPrac').checked;S.memory=$('oMem').value;G.memory=S.memory;S.bombs=$('oBombs').checked;saveS();document.body.classList.toggle('two',!S.four);
   G.names[1]=S.n1;G.names[2]=S.n2;G.levels[1]=S.l1;G.levels[2]=S.l2;G.target=S.target;G.callWin=G.callLose=+(S.stake||50);closeAll();render();schedule();}; // target and stake take effect now, not from the next hand
