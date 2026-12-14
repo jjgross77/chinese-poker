@@ -216,7 +216,8 @@ button.sm{padding:0 12px;font-weight:400}
   /* your area: status, tools, notes, hand, then the main buttons at the bottom */
   .you{display:flex;flex-direction:column;gap:5px;margin:0 -8px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;background:#4a0f15}
   .bar{display:contents}
-  .status{order:1;font-size:13px}
+  .status{order:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+  .center .prev{display:none}
   .tools{order:2;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}
   .tools button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
   .hintline,.heval,.arrnote,.balt{order:3;font-size:12px;max-height:11vh;overflow:auto;padding:4px 8px}.heval b{font-size:13px}
@@ -459,9 +460,9 @@ function render(){
   else if(flash)st=esc(nm(flash.w))+(flash.w===0?' win':' wins')+' the trick.';
   else if(!my)st=esc(nm(G.turn))+' to play.';
   else if(!canPlay)st='<b class="nl">No legal play</b> Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.';
-  else if(!cs.length)st=G.trick.top?'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.':'Your lead. Play any hand.'+(G.firstLead&&G.need3D?' It must include the 3♦.':'');
+  else if(!cs.length)st=G.trick.top?(narrowUI()?'Beat '+esc(describe(G.trick.top))+' or pass':'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.'):(narrowUI()?'Your lead':'Your lead. Play any hand.')+(G.firstLead&&G.need3D?(narrowUI()?' (include the 3♦)':' It must include the 3♦.'):'');
   else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb?' (a bomb!)':'')+(cs.length===G.hands[0].length?'. <b>Those are your last cards: play them to go out!</b>':'. Ready to play.');cls='ok';}else{st=esc(L.combo&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(L.why);cls='bad';}}
-  const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> cards · <b>'+G.captured[0]+'</b> pts won'+(G.called[0]?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st · leads next hand</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
+  const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> cards · <b>'+G.captured[0]+'</b> pts'+(narrowUI()?'':' won')+(G.called[0]?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st · leads next hand</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
   $('mywon').innerHTML=G.capCards[0].length?'<span class="meta">Your points</span>'+wonRow(0):'';
   const ma=T.acts[0];
   $('status').className='status '+cls;$('status').innerHTML=st+mine+(ma&&!my?(ma.pass?' <span class="pass">You passed</span>':''):'');
@@ -575,14 +576,16 @@ function layoutHand(){
   const B=S.bombs?findBombs(G.hands[0]):{groups:[],used:new Set()};
   const main=G.order0.map(id=>byId[id]).filter(c=>!B.used.has(c.id));
   const cw=W<480?46:W<800?54:64,ch=cw*1.4,lab=B.groups.length?22:0,gap=18;
-  let bstep=cw*.46;const gw=g=>cw+(g.cards.length-1)*bstep;
+  // on phones the bomb row uses smaller cards, to save height
+  const bcw=W<480?Math.round(cw*.72):cw,bch=bcw*1.4;
+  let bstep=bcw*.46;const gw=g=>bcw+(g.cards.length-1)*bstep;
   let totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);
   const stacked=B.groups.length&&(W<640||totB>W*.45);
-  if(stacked&&totB-gap>W){bstep=Math.max(cw*.28,bstep*(W-B.groups.length*(cw+gap))/(totB-B.groups.length*(cw+gap)));totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);}
+  if(stacked&&totB-gap>W){bstep=Math.max(bcw*.28,bstep*(W-B.groups.length*(bcw+gap))/(totB-B.groups.length*(bcw+gap)));totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);}
   let html='',x=0;
   for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0;max-width:'+Math.round(gw(g)+gap-4)+'px" title="Select this bomb"><span class="bt">'+(W<480?'':'Bomb · ')+esc(g.label)+'</span> <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
-    g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key);});x+=gw(g)+gap;}
-  const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+ch+12:lab;
+    g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key).replace('style="','style="--cw:'+bcw+'px;');});x+=gw(g)+gap;}
+  const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+bch+10:lab;
   // Groups are explicit (G.ugroups): each is shown together, sorted by rank, with a bracket; every other card is loose (no bracket).
   const gapW=Math.round(cw*.3);GRP=[];
   const inMain=new Set(main.map(c=>c.id)),mid={};for(const c of main)mid[c.id]=c;
