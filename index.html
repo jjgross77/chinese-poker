@@ -207,7 +207,7 @@ button.sm{padding:0 12px;font-weight:400}
   .hno{font-size:11px;white-space:nowrap;opacity:.8}
   .menubtn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;font-size:20px;padding:0 8px}
   .menu{display:none;position:absolute;top:calc(100% + 4px);right:6px;z-index:30;flex-direction:column;gap:4px;background:#2a0a0e;padding:8px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6)}
-  .menu.open{display:flex}.menu button{min-height:42px;justify-content:flex-start}
+  .menu.open{display:flex}.menu button{min-height:42px;width:100%;display:inline-flex;align-items:center;justify-content:center}
   .table{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w e" "c c" "y y";gap:6px;padding:6px 8px 0;box-shadow:none;overflow:hidden}
   /* opponents: one slim strip each; the turn shows as a coloured edge */
   .seat{padding:5px 8px;gap:2px;min-height:0}.seat .ord,.seat .backs{display:none}.seat .who{font-size:15px}.seat .meta{font-size:12px}
@@ -282,9 +282,9 @@ button.sm{padding:0 12px;font-weight:400}
   <div class="form">
     <label for="oTarget">Play to</label><select id="oTarget"><option value="1000">1000 points</option><option value="500">500 points (short game)</option></select>
     <label for="oN1">Left player</label><input type="text" id="oN1" maxlength="12">
-    <label for="oL1">Left plays</label><select id="oL1"><option value="expert">Expert (thinks ahead)</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
+    <label for="oL1">Left plays</label><select id="oL1"><option value="expert">Expert</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
     <label for="oN2">Right player</label><input type="text" id="oN2" maxlength="12">
-    <label for="oL2">Right plays</label><select id="oL2"><option value="expert">Expert (thinks ahead)</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
+    <label for="oL2">Right plays</label><select id="oL2"><option value="expert">Expert</option><option value="sharp">Sharp</option><option value="medium">Medium</option><option value="easy">Easy</option></select>
     <label for="oMem">Bots remember</label><select id="oMem"><option value="human">Like a person</option><option value="perfect">Every card played</option></select>
     <label for="oStake">Call it stake</label><select id="oStake"><option value="50">±50 (house rule)</option><option value="100">±100</option></select>
     <label for="oSpeed">Bot speed</label><select id="oSpeed"><option value="2000">Relaxed</option><option value="1300">Normal</option><option value="600">Fast</option></select>
