@@ -823,7 +823,7 @@ let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>
 $('bLog').onclick=()=>$('log').classList.toggle('open');
 $('bSet').onclick=()=>{$('oTarget').value=S.target;$('oN1').value=S.n1;$('oN2').value=S.n2;$('oL1').value=S.l1;$('oL2').value=S.l2;$('oSpeed').value=S.speed;$('oShow').checked=S.show;$('oFour').checked=S.four;$('oStake').value=String(S.stake||50);$('oPrac').checked=S.practice;$('oMem').value=S.memory;$('oBombs').checked=S.bombs;$('mSet').classList.add('open');};
 $('sDone').onclick=()=>{S.target=+$('oTarget').value;S.n1=$('oN1').value.trim()||'Left';S.n2=$('oN2').value.trim()||'Right';S.l1=$('oL1').value;S.l2=$('oL2').value;S.speed=+$('oSpeed').value;S.show=$('oShow').checked;S.four=$('oFour').checked;S.stake=+$('oStake').value;S.practice=$('oPrac').checked;S.memory=$('oMem').value;G.memory=S.memory;S.bombs=$('oBombs').checked;saveS();document.body.classList.toggle('two',!S.four);
-  G.names[1]=S.n1;G.names[2]=S.n2;G.levels[1]=S.l1;G.levels[2]=S.l2;closeAll();render();schedule();};
+  G.names[1]=S.n1;G.names[2]=S.n2;G.levels[1]=S.l1;G.levels[2]=S.l2;G.target=S.target;G.callWin=G.callLose=+(S.stake||50);closeAll();render();schedule();}; // target and stake take effect now, not from the next hand
 for(const m of document.querySelectorAll('.modal'))m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mEnd')closeAll();});
 const ro=new ResizeObserver(()=>G&&render());ro.observe($('hand'));
 
