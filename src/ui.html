@@ -199,7 +199,7 @@ button.sm{padding:0 12px;font-weight:400}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
 /* ---- phones: everything on one screen, actions in the thumb zone ---- */
-.menubtn{display:none}
+.menubtn{display:none}.toolsbtn{display:none}.tmenu{display:contents}
 @media(max-width:640px){
   html,body{height:100%;overflow:hidden}#app{height:100svh;display:flex;flex-direction:column}
   .top{flex-wrap:nowrap;gap:6px;padding:6px 8px;position:relative}.top h1{display:none}
@@ -218,7 +218,10 @@ button.sm{padding:0 12px;font-weight:400}
   .bar{display:contents}
   .status{order:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
   .center .prev{display:none}
-  .tools{order:2;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}
+  .tools{order:2;display:flex;gap:4px;flex-wrap:nowrap;position:relative}
+  .toolsbtn{display:inline-flex;align-items:center}
+  .tmenu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:500;flex-direction:column;gap:4px;background:#2a0a0e;padding:8px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);min-width:170px}
+  .tmenu.open{display:flex}.tmenu button{min-height:42px;width:100%;justify-content:center}
   .tools button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
   .hintline,.heval,.arrnote,.balt{order:3;font-size:12px;max-height:11vh;overflow:auto;padding:4px 8px}.heval b{font-size:13px}
   .table{grid-template-rows:auto minmax(64px,1fr) fit-content(78%)}
@@ -247,11 +250,14 @@ button.sm{padding:0 12px;font-weight:400}
       <div class="bar">
         <div class="status" id="status" aria-live="polite"></div>
         <div class="btns tools">
+          <button id="bTools" class="toolsbtn" aria-haspopup="true" aria-expanded="false">Help ▾</button>
+          <div class="tmenu" id="tmenu">
           <button id="bHint">Hint</button>
           <button id="bArrange" class="sm" title="Arrange your hand into plays (Expert compares several groupings)">Arrange</button>
+          <button id="bRegroup" class="sm" hidden title="Put broken-up bombs back together">Regroup bombs</button>
+          </div>
           <button id="bGroup" class="sm" title="Move the selected cards together at the right end">Group</button>
           <button id="bSort" class="sm" title="Sort your hand by rank">Sort</button>
-          <button id="bRegroup" class="sm" hidden title="Put broken-up bombs back together">Regroup bombs</button>
           <button id="bClear" class="sm">Clear</button>
         </div>
         <div class="btns acts">
@@ -845,6 +851,9 @@ let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>
   if(mid&&!newArm){$('bNew').textContent='Start over?';newArm=setTimeout(()=>{newArm=null;$('bNew').textContent='New game';},3000);return;}
   clearTimeout(newArm);newArm=null;$('bNew').textContent='New game';newMatch();};
 $('bLog').onclick=()=>$('log').classList.toggle('open');
+$('bTools').onclick=e=>{e.stopPropagation();const m=$('tmenu'),o=!m.classList.contains('open');m.classList.toggle('open',o);$('bTools').setAttribute('aria-expanded',o);};
+$('tmenu').addEventListener('click',()=>{$('tmenu').classList.remove('open');$('bTools').setAttribute('aria-expanded','false');});
+document.addEventListener('click',e=>{if(!e.target.closest('#tmenu,#bTools'))$('tmenu').classList.remove('open');});
 $('bMenu').onclick=e=>{e.stopPropagation();const m=$('menu'),o=!m.classList.contains('open');m.classList.toggle('open',o);$('bMenu').setAttribute('aria-expanded',o);};
 $('menu').addEventListener('click',()=>{$('menu').classList.remove('open');$('bMenu').setAttribute('aria-expanded','false');});
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#bMenu'))$('menu').classList.remove('open');});
