@@ -218,7 +218,13 @@ button.sm{padding:0 12px;font-weight:400}
   .you{display:flex;flex-direction:column;gap:5px;margin:0 -8px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;background:#4a0f15}
   .bar{display:contents}
   .status{order:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
-  .center .prev{display:none}
+  /* earlier plays of the trick sit in a column on the left (latest 3), the play to beat on the right */
+  .trick:has(.prev){grid-template-columns:minmax(0,auto) minmax(0,1fr);grid-template-areas:"p m" "p t";column-gap:12px;row-gap:6px}
+  .trick:has(.prev)>.pile{grid-area:m}.trick:has(.prev)>.ctitle{grid-area:t}
+  .center .prev{grid-area:p;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:4px;justify-self:start;align-self:center}
+  .center .prev .pg{font-size:11px}.center .prev .pg>span{min-width:42px;text-align:left}.center .prev .tiny{--cw:24px}.center .prev .won,.center .prev .won.ov{padding-left:0;display:flex}.center .prev .won .card{margin-left:0}.center .prev .won .card+.card{margin-left:-11px}
+  .trick:has(.prev)>:not(.prev):not(.pile):not(.ctitle){grid-column:1/-1}
+  .center .prev .pg:nth-last-child(n+4){display:none}
   .tools{order:2;display:flex;gap:4px;flex-wrap:nowrap;position:relative}
   .toolsbtn{display:inline-flex;align-items:center}
   .tmenu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:500;flex-direction:column;gap:4px;background:#2a0a0e;padding:8px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);min-width:170px}
@@ -233,7 +239,8 @@ button.sm{padding:0 12px;font-weight:400}
   .acts{order:6;display:flex;gap:6px}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:46px}
   .hint{display:none}.won.ov .card{margin-left:-15px}
   .form{grid-template-columns:minmax(0,1fr) minmax(150px,1.3fr);gap:8px 10px}.form label{font-size:15px;line-height:1.25}.form select,.form input[type=text]{width:100%;min-width:0}
-  .box{padding:16px 16px 14px}.box h2{font-size:24px}}
+  .box{padding:16px 16px 14px}.box h2{font-size:24px}
+  .box table{font-size:13px}.box th,.box td{padding:6px 3px!important}.box th{font-size:11px;white-space:normal;hyphens:manual;vertical-align:bottom}.tw{overflow-x:visible}}
 @media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
 </style></head><body>
 <div id="app">
@@ -1137,7 +1144,7 @@ const narrowUI=()=>matchMedia('(max-width:640px)').matches;
 function countTxt(n){return n>10?(narrowUI()?'11+ cards':'More than 10 cards'):n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
 function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
 function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip);
-  return '<div class="prev">'+prev.map(x=>'<div class="pg"><span>'+esc(nm(x.p))+'</span><div class="won'+(x.cards.length>4?' ov':'')+'">'+x.cards.map(c=>cardHTML(c,'mini')).join('')+'</div></div>').join('')+'</div>';}
+  return '<div class="prev">'+prev.map(x=>'<div class="pg"><span>'+esc(nm(x.p))+'</span><div class="won'+(x.cards.length>4?' ov':'')+'">'+x.cards.map(c=>cardHTML(c,narrowUI()?'tiny':'mini')).join('')+'</div></div>').join('')+'</div>';}
 
 function lastCards(p){const a=(flash||G.trick).acts[p];return a&&a.cards?a.cards:[];}
 // Practice-mode hand evaluation: controls (plays that usually win when played on top) vs low plays
@@ -1330,7 +1337,7 @@ function showEnd(){
   let note=esc(nm(first))+' went out first and '+(first===0?'collect ':'collects ')+poss(last)+' '+lr.captured+' trick points plus '+lr.left+' points left in hand.';
   const over=G.phase==='over';let head='Hand '+G.handNo+' scored';
   if(over){const mx=Math.max(...G.scores),w=G.scores.map((s,p)=>s===mx?p:-1).filter(p=>p>=0);head=w.length>1?'A tie at '+mx+'!':(w[0]===0?'You win, ':esc(nm(w[0]))+' wins, ')+mx+' to '+G.scores.filter((s,p)=>p!==w[0]).join(' and ');}
-  $('endBox').innerHTML='<h2>'+head+'</h2><p class="note">'+note+'</p>'+recapHTML()+'<div class="tw"><table><thead><tr><th>Player</th><th>Out</th><th>Tricks</th><th>Handover</th><th>Call</th><th>Hand</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  $('endBox').innerHTML='<h2>'+head+'</h2><p class="note">'+note+'</p>'+recapHTML()+'<div class="tw"><table><thead><tr>'+(narrowUI()?'<th></th><th>Out</th><th>Won</th><th title="Handover">Hand&shy;over</th><th>Call</th><th>Hand</th><th>Total</th>':'<th>Player</th><th>Out</th><th>Tricks</th><th>Handover</th><th>Call</th><th>Hand</th><th>Score</th>')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
     (S.practice?startHTML():'')+
     (G.outOrder.length&&R.rows[last]?'<h3>'+(last===0?'You were':esc(nm(last))+' was')+' left holding</h3>'+miniRow(G.hands[last]):'')+
     '<div class="row">'+(over?'<button id="eNew" class="go">New game</button>':'<button id="eNext" class="go">Deal next hand</button>')+'</div>';
