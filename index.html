@@ -199,7 +199,8 @@ button.sm{padding:0 12px;font-weight:400}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
 /* ---- phones: everything on one screen, actions in the thumb zone ---- */
-.menubtn{display:none}.toolsbtn{display:none}.tmenu{display:contents}
+.menubtn{display:none}.logx{display:none}
+@media(max-width:1100px){.logx{display:inline-flex;float:right;min-height:34px;min-width:40px;align-items:center;justify-content:center;font-size:16px;padding:0 8px}.log{z-index:700!important}}.toolsbtn{display:none}.tmenu{display:contents}
 @media(max-width:640px){
   html,body{height:100%;overflow:hidden}#app{height:100svh;display:flex;flex-direction:column}
   .top{flex-wrap:nowrap;gap:6px;padding:6px 8px;position:relative}.top h1{display:none}
@@ -275,7 +276,7 @@ button.sm{padding:0 12px;font-weight:400}
       <div class="hint">Tap cards to select; double-tap selects (or deselects) every card of that rank. Drag to rearrange, select some and press Group, or press Arrange to sort your hand into a plan. Tap a group's bracket, or a bomb's label, to select the whole play. Bombs sit apart on the left: tap the ✕ on a bomb's label, or drag one of its cards into your hand, to break it up.</div>
     </section>
   </main>
-  <aside class="log" id="log"><h2>Play log</h2><ol id="logl"></ol></aside>
+  <aside class="log" id="log"><h2>Play log <button id="bLogX" class="logx" aria-label="Close the log">✕</button></h2><ol id="logl"></ol></aside>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="assertive"></div>
@@ -1469,7 +1470,10 @@ $('bRec').onclick=showRecords;
 let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
   if(mid&&!newArm){$('bNew').textContent='Start over?';newArm=setTimeout(()=>{newArm=null;$('bNew').textContent='New game';},3000);return;}
   clearTimeout(newArm);newArm=null;$('bNew').textContent='New game';newMatch();};
-$('bLog').onclick=()=>$('log').classList.toggle('open');
+$('bLog').onclick=e=>{e.stopPropagation();$('log').classList.toggle('open');};
+$('bLogX').onclick=()=>$('log').classList.remove('open');
+// tapping anywhere outside the log closes it (when it's shown as a panel over the game)
+document.addEventListener('click',e=>{if($('log').classList.contains('open')&&!e.target.closest('#log,#bLog'))$('log').classList.remove('open');});
 $('bTools').onclick=e=>{e.stopPropagation();const m=$('tmenu'),o=!m.classList.contains('open');m.classList.toggle('open',o);$('bTools').setAttribute('aria-expanded',o);};
 $('tmenu').addEventListener('click',()=>{$('tmenu').classList.remove('open');$('bTools').setAttribute('aria-expanded','false');});
 document.addEventListener('click',e=>{if(!e.target.closest('#tmenu,#bTools'))$('tmenu').classList.remove('open');});
