@@ -201,7 +201,7 @@ button.sm{padding:0 12px;font-weight:400}
 /* ---- phones: everything on one screen, actions in the thumb zone ---- */
 .menubtn{display:none}.logx{display:none}
 @media(max-width:1100px){.logx{display:inline-flex;float:right;min-height:34px;min-width:40px;align-items:center;justify-content:center;font-size:16px;padding:0 8px}.log{z-index:700!important}}.toolsbtn{display:none}.tmenu{display:contents}
-@media(max-width:640px){
+@media(max-width:640px),(max-height:500px){
   html,body{height:100%;overflow:hidden}#app{height:100svh;display:flex;flex-direction:column}
   .top{flex-wrap:nowrap;gap:6px;padding:6px 8px;position:relative}.top h1{display:none}
   .scores{display:flex;gap:4px;flex:1;min-width:0}.sc{min-width:0;flex:1;padding:2px 7px;gap:0 6px}.sc span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc b{font-size:15px}
@@ -246,6 +246,15 @@ button.sm{padding:0 12px;font-weight:400}
   .form{grid-template-columns:minmax(0,1fr) minmax(150px,1.3fr);gap:8px 10px}.form label{font-size:15px;line-height:1.25}.form select,.form input[type=text]{width:100%;min-width:0}
   .box{padding:16px 16px 14px}.box h2{font-size:24px}
   .box table{font-size:13px}.box th,.box td{padding:6px 3px!important}.box th{font-size:11px;white-space:normal;hyphens:manual;vertical-align:bottom}.tw{overflow-x:visible}}
+/* phones turned sideways: opponents beside the trick, and the main buttons beside the tools */
+@media(max-height:500px) and (min-width:641px){
+  .table{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"w c e" "y y y";grid-template-rows:minmax(0,auto) fit-content(72%)}
+  .seat .act{min-height:22px}
+  .you{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s a" "t a" "n n" "m m" "h h";column-gap:10px;row-gap:3px;padding-top:4px}
+  .center{gap:2px}.trick{gap:2px}.med{--cw:34px}.ctitle{font-size:12px;line-height:1.15}.center .chip{font-size:12px}.seat .who{font-size:14px}
+  .status{grid-area:s}.tools{grid-area:t;align-self:center}.acts{grid-area:a;position:static;margin:0;padding:0;background:none}
+  .acts{align-self:center}.acts button{min-height:40px;flex:none;padding:0 16px}.tools button{min-height:30px}
+  .hintline,.heval,.arrnote,.balt{grid-column:1/-1}.mywon{grid-area:m}.hand{grid-area:h;margin-top:4px}}
 @media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
 </style></head><body>
 <div id="app">
@@ -526,7 +535,7 @@ function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimC
     if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;simLive=null;render();}};setTimeout(go,30);}
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
-const narrowUI=()=>matchMedia('(max-width:640px)').matches;
+const narrowUI=()=>matchMedia('(max-width:640px),(max-height:500px)').matches;
 function countTxt(n){return n>10?(narrowUI()?'11+ cards':'More than 10 cards'):n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
 function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
 function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip);
@@ -594,7 +603,7 @@ function layoutHand(){
   G.order0=G.order0.filter(id=>byId[id]);for(const c of G.hands[0])if(!G.order0.includes(c.id))G.order0.push(c.id);
   const B=S.bombs?findBombs(G.hands[0]):{groups:[],used:new Set()};
   const main=G.order0.map(id=>byId[id]).filter(c=>!B.used.has(c.id));
-  const cw=W<480?46:W<800?54:64,ch=cw*1.4,lab=B.groups.length?22:0,gap=18;
+  const cw=innerHeight<=500&&W>=480?40:W<480?46:W<800?54:64,ch=cw*1.4,lab=B.groups.length?22:0,gap=18;
   // on phones the bomb row uses smaller cards, to save height
   const bcw=W<480?Math.round(cw*.72):cw,bch=bcw*1.4;
   let bstep=bcw*.46;const gw=g=>bcw+(g.cards.length-1)*bstep;
@@ -602,7 +611,7 @@ function layoutHand(){
   const stacked=B.groups.length&&(W<640||totB>W*.45);
   if(stacked&&totB-gap>W){bstep=Math.max(bcw*.28,bstep*(W-B.groups.length*(bcw+gap))/(totB-B.groups.length*(bcw+gap)));totB=B.groups.reduce((a,g)=>a+gw(g)+gap,0);}
   let html='',x=0;
-  for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0;max-width:'+Math.round(gw(g)+gap-4)+'px" title="Select this bomb"><span class="bt">'+(W<480?'':'Bomb · ')+esc(g.label)+'</span> <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
+  for(const g of B.groups){html+='<button class="blabel" data-k="'+g.key+'" style="left:'+x+'px;top:0;max-width:'+Math.round(gw(g)+gap-4)+'px" title="Select this bomb"><span class="bt">'+(W<480||narrowUI()?'':'Bomb · ')+esc(g.label)+'</span> <span class="bx" title="Break up this bomb" aria-label="Break up">✕</span></button>';
     g.cards.forEach((c,i)=>{html+=cardEl(c,'bomb',x+i*bstep,lab,100+i,g.key).replace('style="','style="--cw:'+bcw+'px;');});x+=gw(g)+gap;}
   const x0=stacked?0:(B.groups.length?totB:0),Wm=W-x0,n=main.length;let y0=stacked?lab+bch+10:lab;
   // Groups are explicit (G.ugroups): each is shown together, sorted by rank, with a bracket; every other card is loose (no bracket).
