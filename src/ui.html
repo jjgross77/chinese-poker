@@ -204,6 +204,15 @@ button.sm{padding:0 12px;font-weight:400}
 .rtab{width:100%;max-width:560px;border-collapse:collapse;margin:6px 0 4px;font-size:15px}.rtab td{padding:6px 4px;border-bottom:1px solid #e2d6c2;text-align:left!important;white-space:normal!important}
 .rtab td.ex{font-weight:700;letter-spacing:.04em;white-space:nowrap!important;text-align:right!important;color:#7c1d26}
 .rmore{margin-top:10px;border-top:1px solid #e2d6c2;padding-top:8px}.rmore summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
+/* ---- tutorial ---- */
+.box.tut{max-width:min(640px,96vw)}.tstep{font-size:13px;color:#7a6a5a;letter-spacing:.04em;text-transform:uppercase}
+.tut h2{margin:2px 0 6px}.tut p{line-height:1.45}
+.ttable{background:linear-gradient(#7c1d26,#5c1219);border-radius:12px;padding:12px;color:var(--ink);display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.ttable:empty{display:none}.ttable .tlab{font-size:13px;color:var(--mute)}.ttable .tlab b{color:var(--ink)}
+.tcards{display:flex;flex-wrap:wrap;gap:5px}.tcards .card{--cw:42px}
+.thand .card{cursor:pointer;transition:transform .12s}.thand .card.on{transform:translateY(-10px);box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4)}
+.tfb{min-height:1.4em;font-weight:600;margin:4px 0}.tfb.ok{color:#1d7a3a}.tfb.no{color:#a3142a}
+.tut .row{display:flex;gap:8px;align-items:center}.tut .row button[hidden]{display:none}
 /* ---- main menu ---- */
 .home{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 50% 30%,#8a2230 0%,#5c1219 55%,#2c0b0e 100%);overflow:auto}
 .home.open{display:flex}
@@ -285,6 +294,7 @@ button.sm{padding:0 12px;font-weight:400}
     <p class="htag">A shedding game for three, with a deck and a half. Go out first, keep your Kings and 10s.</p>
     <div class="hbtns">
       <button id="hCont" class="go" hidden>Continue game<small id="hContSub"></small></button>
+      <button id="hLearn">Learn to play<small>A two-minute walkthrough</small></button>
       <button id="hNew">New game</button>
       <div class="hlvw"><span>Opponents</span><div class="hlv" role="group" aria-label="Opponents"><button data-lv="easy">Easy</button><button data-lv="medium">Medium</button><button data-lv="sharp">Sharp</button><button data-lv="expert">Expert</button></div><p class="hlvd" id="hLvD"></p></div>
       <div class="hrow"><button id="hRules">Rules</button><button id="hSet">Settings</button><button id="hRec">Records</button></div>
@@ -357,6 +367,14 @@ button.sm{padding:0 12px;font-weight:400}
   </div>
   <p class="note">Changes apply straight away.</p>
   <div class="row"><button id="sDone" class="go">Done</button></div></div></div>
+<div class="modal" id="mTut"><div class="box tut">
+  <div class="tstep" id="tStep"></div>
+  <h2 id="tTitle"></h2>
+  <p id="tText"></p>
+  <div class="ttable" id="tTable"></div>
+  <p class="tfb" id="tFb" aria-live="polite"></p>
+  <div class="row"><button id="tSkip" class="sm">Leave tutorial</button><span style="flex:1"></span><button id="tPass">Pass</button><button id="tPlay" class="go">Play</button><button id="tNext" class="go">Next</button></div>
+</div></div>
 <div class="modal" id="mNew"><div class="box" style="max-width:420px"><h2>Start a new game?</h2><p id="newMsg"></p><div class="row"><button id="newNo">Keep playing</button><button id="newYes" class="go">New game</button></div></div></div>
 <div class="modal" id="mRules"><div class="box rules">
   <h2>How to play</h2>
@@ -961,7 +979,8 @@ const ro=new ResizeObserver(()=>G&&render());ro.observe($('hand'));
 // ---- main menu ----
 let homeOpen=false;
 function showHome(){homeOpen=true;clearTimeout(timer);const sv=G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
-  $('hCont').hidden=!sv;$('hNew').classList.toggle('go',!sv);
+  let tutSeen=false;try{tutSeen=!!localStorage.getItem('cpTut');}catch(e){}
+  $('hCont').hidden=!sv;$('hLearn').classList.toggle('go',!sv&&!tutSeen);$('hNew').classList.toggle('go',!sv&&tutSeen);
   if(sv)$('hContSub').textContent='Hand '+G.handNo+' · '+G.scores.map((x,p)=>(p===0?'You':G.names[p])+' '+x).join(' · ');
   for(const b of document.querySelectorAll('.hlv button'))b.classList.toggle('on',S.l1===b.dataset.lv&&S.l2===b.dataset.lv);
   $('hLvD').textContent=S.l1===S.l2?(LVDESC[S.l1]||''):'Your opponents are set to different levels in Settings.';
@@ -973,6 +992,51 @@ $('hNew').onclick=()=>askNew(()=>{newMatch();hideHome();});
 for(const b of document.querySelectorAll('.hlv button'))b.onclick=()=>{S.l1=S.l2=b.dataset.lv;saveS();if(G){G.levels[1]=G.levels[2]=b.dataset.lv;}showHome();};
 $('hRules').onclick=()=>$('mRules').classList.add('open');$('hSet').onclick=()=>$('bSet').click();$('hRec').onclick=showRecords;
 $('bHome').onclick=showHome;
+// ---- tutorial: a few hands-on lessons, each checked with the real rules ----
+const TUT=[
+ {t:'Beat a single',x:'Ruby led a single 9. To beat it, play one card that ranks higher. Tap a card, then Play.',who:'Ruby',top:'9c',hand:'4s 7h Jd Kc 2s',goal:'beat',
+  ok:'Nice. Ranks go 3, 4 … 10, J, Q, K, A, and 2 is the highest of all. Suits never matter.',
+  ok2:{r:12,m:'That works, but a 2 is the strongest single there is. Save 2s for when you need them: a J or K beats a 9 just fine.'}},
+ {t:'Same kind, same size',x:'Jasper led a pair of 8s. You have to answer with the same kind of hand: a higher pair.',who:'Jasper',top:'8s 8h',hand:'5c 5d Qs Qh 9c As',goal:'beat',
+  ok:'Right: a pair beats a pair, a straight beats a straight of the same length, and so on.',bad:'That isn’t a higher pair. Pick two cards of the same rank above 8.'},
+ {t:'Can’t beat it? Pass',x:'Ruby led a pair of Aces. Nothing in your hand beats that, so pass.',who:'Ruby',top:'As Ah',hand:'3s 6h 6c 9d Kd',goal:'pass',
+  ok:'Passing isn’t permanent: if the trick comes back around, you can play again. When everyone else passes, the last player to play wins the trick and leads next.',bad:'Nothing here beats a pair of Aces. Tap Pass.'},
+ {t:'Your lead',x:'You won the last trick, so you lead. You can lead any kind of hand. Try something with 5 cards: a full house (three of a kind plus a pair) or a straight (5 or more in a row).',top:'',hand:'3s 3h 3c 4h 5c 6d 7h 8s 9d 9s',goal:'lead5',
+  ok:'Bigger hands get rid of more cards at once, and they’re harder to beat. Other kinds you can lead: consecutive pairs (5566), consecutive triples (444555) and consecutive full houses.',bad:'Try 5 cards: three 3s plus a pair, or a run like 4 5 6 7 8.'},
+ {t:'Bombs beat everything',x:'Jasper led a straight from 9 to K. A straight can only be beaten by a straight of the same length, or by a bomb: four or more of a kind, or a straight flush. Play your bomb.',who:'Jasper',top:'9s Th Jc Qd Ks',hand:'4s 6s 6h 6c 6d 8h',goal:'beat',
+  ok:'Boom. Bombs can be played on any trick. A bigger bomb beats a smaller one, so a bomb isn’t always safe.',bad:'Only a bomb beats that straight here. Select all four 6s.'},
+ {t:'Points',x:'Ruby led a King. Kings and 10s are worth 10 points and 5s are worth 5. Whoever wins the trick keeps the points in it. Win this one.',who:'Ruby',top:'Kh',hand:'4c 9d As 2h',goal:'beat',
+  ok:'If nobody beats you, those 10 points are yours. There are 150 points in each hand.'},
+ {t:'Going out first',x:'The hand ends when two players have run out of cards. The player left holding cards hands everything over to whoever went out first: the points they won in tricks, plus any point cards still in their hand.',info:true,
+  ok:'For example: Ruby goes out first, you go out second, and Jasper is left with 40 points won and a King in hand. Jasper’s 50 points go to Ruby. Going out first is big; going out last is costly.'},
+ {t:'Call it',x:'Before your first play of a hand, you can tap Call it to bet that you’ll go out first: +50 if you do, −50 if you don’t. Call with a strong hand: lots of high cards, 2s and bombs, and few loose low cards.',info:true},
+ {t:'You’re ready',x:'That’s the whole game. First to 1000 points wins. Easy opponents are a good place to start; Hint and the practice panel in Settings can help you along.',info:true,end:true}];
+let tutI=0,tutSel=new Set(),tutDone=false;
+const tutCards=str=>str?str.split(' ').map((t,i)=>{const R=t.slice(0,-1)==='T'?'10':t.slice(0,-1);return {r:['3','4','5','6','7','8','9','10','J','Q','K','A','2'].indexOf(R),s:'shcd'.indexOf(t.slice(-1)),id:9000+i};}):[];
+function tutShow(){const L=TUT[tutI];tutSel=new Set();tutDone=!!L.info;
+  $('tStep').textContent=(tutI+1)+' of '+TUT.length;$('tTitle').textContent=L.t;$('tText').textContent=L.x;
+  $('tFb').textContent=L.info&&L.ok?L.ok:'';$('tFb').className='tfb';
+  let h='';if(!L.info){h+=L.top?'<div class="tlab"><b>'+L.who+'</b> played</div><div class="tcards">'+tutCards(L.top).map(c=>cardHTML(c)).join('')+'</div>':'<div class="tlab"><b>Your lead</b>: the table is empty</div>';
+    h+='<div class="tlab"><b>Your hand</b></div><div class="tcards thand">'+tutCards(L.hand).map(c=>cardHTML(c)).join('')+'</div>';}
+  $('tTable').innerHTML=h;
+  $('tPass').hidden=!!L.info||!L.top;$('tPlay').hidden=!!L.info;$('tNext').hidden=!L.info;$('tNext').textContent=L.end?'Play a game on Easy':'Next';
+  for(const el of $('tTable').querySelectorAll('.thand .card'))el.onclick=()=>{if(tutDone)return;const id=+el.dataset.id;tutSel.has(id)?tutSel.delete(id):tutSel.add(id);el.classList.toggle('on',tutSel.has(id));};}
+function tutFb(t,ok){$('tFb').textContent=t;$('tFb').className='tfb '+(ok?'ok':'no');}
+function tutWin(extra){const L=TUT[tutI];tutDone=true;tutFb(extra||L.ok,true);$('tPlay').hidden=true;$('tPass').hidden=true;$('tNext').hidden=false;$('tNext').textContent='Next';}
+$('tPlay').onclick=()=>{const L=TUT[tutI];if(tutDone)return;const hand=tutCards(L.hand),cs=hand.filter(c=>tutSel.has(c.id));
+  if(!cs.length){tutFb('Tap one or more cards first.',false);return;}const k=classify(cs);
+  if(!k){tutFb('Those cards don’t make a hand you can play together.',false);return;}
+  if(L.goal==='beat'){const top=classify(tutCards(L.top));if(!beats(k,top)){tutFb(L.bad||'That doesn’t beat it. You need the same kind of hand, ranked higher (or a bomb).',false);return;}
+    tutWin(L.ok2&&cs.some(c=>c.r===L.ok2.r)?L.ok2.m:null);return;}
+  if(L.goal==='lead5'){if(cs.length<5){tutFb(L.bad,false);return;}tutWin();return;}
+  if(L.goal==='pass')tutFb(L.bad,false);};
+$('tPass').onclick=()=>{const L=TUT[tutI];if(tutDone)return;if(L.goal==='pass'){tutWin();return;}tutFb('You could beat this one. Try playing instead.',false);};
+$('tNext').onclick=()=>{const L=TUT[tutI];if(L.end){try{localStorage.setItem('cpTut','1');}catch(e){}$('mTut').classList.remove('open');
+    S.l1=S.l2='easy';saveS();newMatch();hideHome();return;}tutI++;tutShow();};
+$('tSkip').onclick=()=>{$('mTut').classList.remove('open');showHome();};
+function startTutorial(){tutI=0;tutShow();$('mTut').classList.add('open');}
+$('hLearn').onclick=startTutorial;
+
 document.body.classList.toggle('two',!S.four);
 function loadSaved(){try{const t=localStorage.getItem('cpGame');if(!t)return null;const o=JSON.parse(t);return o&&o.G&&o.G.hands&&o.v===1?o:null;}catch(e){return null;}}
 function start(data){
