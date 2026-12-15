@@ -242,7 +242,9 @@ button.sm{padding:0 12px;font-weight:400}
   .table{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w e" "c c" "y y";gap:6px;padding:6px 8px 0;box-shadow:none;overflow:hidden}
   /* opponents: one slim strip each; the turn shows as a coloured edge */
   .seat{padding:5px 8px;gap:2px;min-height:0}.seat .ord,.seat .backs{display:none}.seat .who{font-size:15px}.seat .meta{font-size:12px}
-  .seat .act{min-height:28px}.mini{--cw:24px}.seat .won{display:none}.seat.nexts{border-color:rgba(255,215,120,.45)}
+  .seat .act{min-height:28px}.mini{--cw:24px}.seat .won{display:none}.seat .wrow{display:flex;padding-left:0;min-height:0}.seat .wrow .card{--cw:18px;margin-left:0}.seat .wrow .card+.card{margin-left:-11px}.seat .wrow .card .ix span{display:none}
+  .seat .ptsb{text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+  .seat.wopen .wrow{flex-wrap:wrap;gap:3px}.seat.wopen .wrow .card{--cw:26px}.seat.wopen .wrow .card+.card{margin-left:0}.seat.wopen .wrow .card .ix span{display:block}.seat.nexts{border-color:rgba(255,215,120,.45)}
   .center{min-height:0;overflow:hidden}.trick{min-height:0}.med{--cw:42px}.ctitle{font-size:13px}
   /* your area: status, tools, notes, hand, then the main buttons at the bottom */
   .you{display:flex;flex-direction:column;gap:5px;margin:0 -8px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;background:#4a0f15}
@@ -1162,10 +1164,10 @@ function render(){
     const fresh=lastAct&&!lastAct.used&&lastAct.p===p;
     const low=G.phase==='play'&&!G.out[p]&&h.length>0&&h.length<=5;G.lowSeen=G.lowSeen||{};
     const firstLow=low&&!G.lowSeen[p];if(firstLow){G.lowSeen[p]=true;toast(G.names[p]+' is down to '+h.length+' card'+(h.length>1?'s':'')+'!');}
-    $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'');
+    $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'')+(wonOpen.has(p)?' wopen':'');
     $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag" tabindex="0" data-lv="'+(LVDESC[G.levels[p]]?G.levels[p]:'sharp')+'" title="'+LVDESC[LVDESC[G.levels[p]]?G.levels[p]:'sharp']+'">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
       '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
-      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b>'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
+      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b class="ptsb" role="button" tabindex="0" title="Show the point cards '+esc(G.names[p])+' has won">'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
       '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
   // centre
   let ch='';
@@ -1238,7 +1240,8 @@ let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.class
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
 const narrowUI=()=>matchMedia('(max-width:640px),(max-height:500px)').matches;
 function countTxt(n){return n>10?(narrowUI()?'11+ cards':'More than 10 cards'):n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
-function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
+const wonOpen=new Set();
+function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won wrow">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
 function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip);
   return '<div class="prev">'+prev.map(x=>'<div class="pg"><span>'+esc(nm(x.p))+'</span><div class="won'+(x.cards.length>4?' ov':'')+'">'+x.cards.map(c=>cardHTML(c,narrowUI()?'tiny':'mini')).join('')+'</div></div>').join('')+'</div>';}
 
@@ -1612,6 +1615,7 @@ $('hNew').onclick=()=>askNew(()=>{newMatch();hideHome();});
 for(const b of document.querySelectorAll('.hlv button'))b.onclick=()=>{S.l1=S.l2=b.dataset.lv;saveS();if(G){G.levels[1]=G.levels[2]=b.dataset.lv;}showHome();};
 $('hRules').onclick=()=>$('mRules').classList.add('open');$('hSet').onclick=()=>$('bSet').click();$('hRec').onclick=showRecords;
 $('bHome').onclick=showHome;
+for(const p of [1,2])$('s'+p).addEventListener('click',e=>{if(!narrowUI()||!e.target.closest('.ptsb,.wrow'))return;wonOpen.has(p)?wonOpen.delete(p):wonOpen.add(p);$('s'+p).classList.toggle('wopen',wonOpen.has(p));});
 // ---- tutorial: a few hands-on lessons, each checked with the real rules ----
 const TUT=[
  {t:'The game in a nutshell',x:'Three players: you and two computer players, Ruby and Jasper. A deck and a half (78 cards) is dealt out, 26 cards each. Every hand you have two goals: get rid of all your cards before the others, and win point cards along the way.',info:true,
