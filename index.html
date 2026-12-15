@@ -198,6 +198,11 @@ button.sm{padding:0 12px;font-weight:400}
 .form select,.form input[type=text]{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;color:#1c1a1f}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
+.rules .lead{font-size:16px;line-height:1.45}
+.rules ol{padding-left:22px;margin:6px 0}.rules ol li{margin:4px 0}
+.rtab{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:15px}.rtab td{padding:6px 4px;border-bottom:1px solid #e2d6c2;text-align:left!important;white-space:normal!important}
+.rtab td.ex{font-weight:700;letter-spacing:.04em;white-space:nowrap!important;text-align:right!important;color:#7c1d26}
+.rmore{margin-top:10px;border-top:1px solid #e2d6c2;padding-top:8px}.rmore summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
 /* ---- main menu ---- */
 .home{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 50% 30%,#8a2230 0%,#5c1219 55%,#2c0b0e 100%);overflow:auto}
 .home.open{display:flex}
@@ -351,35 +356,63 @@ button.sm{padding:0 12px;font-weight:400}
   </div>
   <p class="note">Changes apply straight away.</p>
   <div class="row"><button id="sDone" class="go">Done</button></div></div></div>
-<div class="modal" id="mRules"><div class="box">
-  <h2>How it plays</h2>
-  <p class="note">Our family's version of Chinese Poker (a cousin of Big Two).</p>
-  <p>Three players, one full deck plus the spades and hearts of a second deck: 78 cards, 26 each. Whoever holds the 3♦ leads the first hand of the game, with any hand. After that, whoever went out first leads the next hand. Each player in turn plays a higher hand of the same type or passes; when everyone else passes in a row, the last player to play wins the trick, takes its points, and leads next. You may play again after passing if the trick comes back around.</p>
-  <h3>Hands, low to high within each type</h3>
-  <ul><li>Single, pair, three of a kind</li><li>Consecutive pairs (2+), consecutive triples (2+)</li><li>Full house; consecutive full houses (triples consecutive, pairs any)</li><li>Straight, 5+ cards, only beaten by a straight of the same length</li><li><b>Bombs</b>, playable on anything: four or more of a kind, and straight flushes of 5+. More cards wins; at equal size, N-of-a-kind beats an N-card straight flush.</li></ul>
-  <p>Ranks run 3 up to A, then 2 highest. Suits never matter. 2s can't be in straights or any other run.</p>
-  <h3>Points and scoring</h3>
-  <p>Kings and 10s are 10 points, 5s are 5 (150 in the deck). When two players are out, the last player hands everything they hold, in hand and in won tricks, to whoever went out first. Call it: before you first play or pass, bet 50 (or 100, in Settings) that you'll go out first. First to the target wins.</p>
-  <h3>When to call it</h3>
-  <p>Count your <b>loose low cards</b>: singles or pairs of 10 or lower that don't fit into a straight, run or full house. In simulation, called hands went out first:</p>
-  <ul><li>Leading the hand, no loose low cards: about 2 in 3. Call.</li><li>No loose low cards, not leading: about 56%. Call if the hand splits into 6 or fewer plays.</li><li>Leading with one loose low card: about 55%. A small edge.</li><li>Anything with two or more loose low cards: about 30%. Don't.</li></ul>
-  <p>You need better than 50% to profit, and opponents push back once you call. Good calls come up roughly once every 14 hands.</p>
-  <h3>What the Expert bot does differently</h3>
-  <p>Expert plays out a couple of hundred guesses of the hidden cards before each move. Sharp now agrees with it on most decisions; where they still differ, Expert:</p>
-  <ul><li>Leads fewer cards at a time (often a single) and saves runs, straights and full houses for later, when smaller hands struggle to answer them.</li>
-  <li>When it beats a play, more often uses the lowest card that works, and keeps points and 2s out of tricks it might lose.</li>
-  <li>Treats bombs as situational: sometimes it bombs where Sharp would pass, sometimes the reverse. There's no simple rule.</li></ul>
-  <p class="note">These are tendencies, not rules: turning them into fixed rules didn't make the Sharp bots stronger. What matters is reading each situation.</p>
-  <h3>House rules and fine print</h3>
-  <ul id="assume"></ul>
-  <h3>Related games</h3>
+<div class="modal" id="mRules"><div class="box rules">
+  <h2>How to play</h2>
+  <p class="lead">Get rid of all your cards first. On the way, win tricks with <b>Kings and 10s</b> (10 points each) and <b>5s</b> (5 points). First to 1000 points wins.</p>
+
+  <h3>The cards</h3>
+  <p>Three players get 26 cards each, from one full deck plus the ♠ and ♥ of a second deck (78 cards). Ranks run <b>3 4 5 6 7 8 9 10 J Q K A 2</b>, with 2 the highest. Suits never matter.</p>
+
+  <h3>A trick</h3>
+  <ol>
+    <li>The leader plays any hand from the list below.</li>
+    <li>Going around, each player either plays a <b>higher hand of the same kind</b> (same number of cards) or <b>passes</b>. Passing isn't permanent: you can play again if it comes back to you.</li>
+    <li>When everyone else passes, the last player to play wins the trick, keeps any points in it, and leads next.</li>
+  </ol>
+  <p>The 3♦ holder leads the first hand of a game. After that, whoever went out first leads.</p>
+
+  <h3>What you can play</h3>
+  <table class="rtab">
+    <tr><td>Single</td><td class="ex">9</td></tr>
+    <tr><td>Pair · Three of a kind</td><td class="ex">QQ · 777</td></tr>
+    <tr><td>Consecutive pairs (2 or more)</td><td class="ex">5566 · 778899</td></tr>
+    <tr><td>Consecutive triples (2 or more)</td><td class="ex">444555</td></tr>
+    <tr><td>Full house (triple + pair)</td><td class="ex">JJJ 44</td></tr>
+    <tr><td>Consecutive full houses</td><td class="ex">888999 33 KK</td></tr>
+    <tr><td>Straight (5 or more cards)</td><td class="ex">6 7 8 9 10</td></tr>
+  </table>
+  <p class="note">Higher means the top card is higher. Straights only beat straights of the same length. 2s can't be part of a straight or any run.</p>
+
+  <h3>Bombs beat everything</h3>
+  <p>A <b>bomb</b> is <b>four or more of a kind</b>, or a <b>straight flush</b> of 5 or more cards. You can play a bomb on any trick. A bomb with more cards beats a smaller one; at the same size, four or more of a kind beats a straight flush.</p>
+
+  <h3>End of the hand</h3>
+  <p>The hand ends when two players are out. The player <b>left holding cards hands over everything</b> to whoever went out first: the points they won in tricks, plus any point cards still in their hand. So going out first is big, and finishing last is costly.</p>
+  <p class="note">Example: Ruby goes out first, you go out second, and Jasper is left with 40 points won and a K in hand. Jasper's 50 points go to Ruby; you keep your own.</p>
+
+  <h3>Call it</h3>
+  <p>Before your first play or pass in a hand, you can <b>call it</b>: a bet that you'll go out first. Win and you score +50; lose and you score −50 (the stake can be 100 in Settings). Worth it with a strong hand, and riskier when anyone else calls too.</p>
+
+  <details class="rmore"><summary>Strategy tips</summary>
+    <ul>
+      <li><b>2s and bombs are your controls.</b> They win the lead back, so don't spend them early on cheap tricks.</li>
+      <li><b>Get rid of weak single cards early</b>, while other players are still leading singles you can play on.</li>
+      <li><b>Build your hand into a few strong plays.</b> Fewer, longer plays (straights, runs, full houses) are easier to go out with than lots of loose cards.</li>
+      <li><b>Under 4 cards, you can't hold a bomb</b>, and everyone can see it. Drop that low only when you're close to going out.</li>
+      <li><b>Once someone is out, use your bombs and controls</b> so you aren't the one left holding.</li>
+      <li><b>Call it at about a 50% chance or better</b> of going out first, a bit more readily when you have the lead. In practice mode the panel estimates it for you.</li>
+    </ul></details>
+
+  <details class="rmore"><summary>House rules and fine print</summary><ul id="assume"></ul></details>
+
+  <details class="rmore"><summary>Related games</summary>
   <ul>
-    <li><b>Zheng Fen</b> (挣分, "competing for points"): the closest relative. It has the same point cards (K and 10 worth 10, 5 worth 5), passing isn't permanent, the last player out hands their points to the first, the first out leads next, and games go to 500 or 1000. It uses one deck plus two jokers as wild cards, with different special plays instead of bombs. <a href="https://www.pagat.com/climbing/zhengfen.html" target="_blank" rel="noopener">Rules on Pagat</a>.</li>
-    <li><b>Tichu</b>: a partnership game descended from Zheng Fen. Its "Tichu" call, a 100-point bet made before your first card that you'll go out first, is where Call it comes from.</li>
-    <li><b>五十K</b> ("5-10-K"): a family of regional Chinese games with the same point cards, often played with two full decks, where bigger bombs beat smaller ones.</li>
-    <li><b>Big Two</b> (锄大D): the source of the poker-style plays: 5-card straights, full houses and straight flushes, with 2 as the top card.</li>
+    <li><b>Zheng Fen</b> (挣分, "competing for points"): the closest relative. Same point cards, passing isn't permanent, last player out hands their points to the first, and games go to 500 or 1000. It uses one deck plus two jokers as wild cards. <a href="https://www.pagat.com/climbing/zhengfen.html" target="_blank" rel="noopener">Rules on Pagat</a>.</li>
+    <li><b>Tichu</b>: a partnership game descended from Zheng Fen. Its "Tichu" bet that you'll go out first is where Call it comes from.</li>
+    <li><b>五十K</b> ("5-10-K"): regional Chinese games with the same point cards, often with two full decks, where bigger bombs beat smaller ones.</li>
+    <li><b>Big Two</b> (锄大D): the source of the poker-style plays, with 2 as the top card.</li>
   </ul>
-  <p class="note">This game's mix of a one-and-a-half deck of 78 cards, no jokers, bombs ranked by size, and consecutive full houses doesn't appear in any of the published rules we found.</p>
+  <p class="note">This game's 78-card deck and a half, bombs ranked by size and consecutive full houses don't appear in any published rules we found.</p></details>
   <div class="row"><button id="rDone" class="go">Back to the table</button></div></div></div>
 
 <script>
