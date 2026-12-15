@@ -1189,7 +1189,7 @@ function render(){
   const cs=selCards();let st='',cls='';
   const canPlay=!(my&&G.trick.top)||genBeats(G.hands[0],G.trick.top).length>0;if(!canPlay)cls='warn';
   if(G.phase!=='play')st='Hand over.';
-  else if(G.out[0])st='You are out '+(G.outOrder.indexOf(0)?'second':'first')+'. Watching the rest.';
+  else if(G.out[0])st='You are out '+(G.outOrder.indexOf(0)?'second':'first')+'.';
   else if(flash)st=esc(nm(flash.w))+(flash.w===0?' win':' wins')+' the trick.';
   else if(!my)st=esc(nm(G.turn))+' to play.';
   else if(!canPlay)st='<b class="nl">No legal play</b> Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.';
@@ -1359,7 +1359,7 @@ function layoutHand(){
   const live=(G.broken||[]).filter(k=>{const h=G.hands[0];if(k[0]==='k'){const r=+k.slice(1);return h.filter(c=>c.r===r).length>=4;}const [su,lo]=k.slice(1).split('-').map(Number);return sfRuns(h).some(x=>x.s===su&&x.lo<=lo&&x.hi>=lo+4);});
   $('bRegroup').hidden=!(S.bombs&&(live.length||G.arranged));
   const alts=S.bombs?B.alts||[]:[];const ba=$('balt');ba.hidden=!alts.length;
-  ba.innerHTML=alts.length?'<span>Overlapping bombs:</span>'+alts.map((a,i)=>'<button data-i="'+i+'" title="Regroup these cards as the other bomb">⇄ Use the '+esc(a.alt)+' instead of '+esc(a.now)+'</button>').join(''):'';
+  ba.innerHTML=alts.length?'<span>Overlapping bombs:</span>'+alts.map((a,i)=>'<button data-i="'+i+'" title="Regroup as the '+esc(a.alt)+' instead of the '+esc(a.now)+'">⇄ Use the '+esc(a.alt)+'</button>').join(''):'';
   ALTS=alts;}
 function cardEl(c,extra,x,y,z,isBomb){
   return cardHTML(c,(sel.has(c.id)?'sel ':'')+extra).replace('class="card','tabindex="0" role="button" aria-pressed="'+sel.has(c.id)+'" aria-label="'+RN[c.r]+' of '+['spades','hearts','clubs','diamonds'][c.s]+'"'+(isBomb?' data-b="'+isBomb+'"':'')+' style="left:'+x+'px;top:'+y+'px;z-index:'+z+'" class="card');}
