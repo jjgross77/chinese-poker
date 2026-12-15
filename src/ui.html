@@ -198,9 +198,10 @@ button.sm{padding:0 12px;font-weight:400}
 .form select,.form input[type=text]{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;color:#1c1a1f}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
+.box.rules{max-width:min(980px,94vw)}
 .rules .lead{font-size:16px;line-height:1.45}
 .rules ol{padding-left:22px;margin:6px 0}.rules ol li{margin:4px 0}
-.rtab{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:15px}.rtab td{padding:6px 4px;border-bottom:1px solid #e2d6c2;text-align:left!important;white-space:normal!important}
+.rtab{width:100%;max-width:560px;border-collapse:collapse;margin:6px 0 4px;font-size:15px}.rtab td{padding:6px 4px;border-bottom:1px solid #e2d6c2;text-align:left!important;white-space:normal!important}
 .rtab td.ex{font-weight:700;letter-spacing:.04em;white-space:nowrap!important;text-align:right!important;color:#7c1d26}
 .rmore{margin-top:10px;border-top:1px solid #e2d6c2;padding-top:8px}.rmore summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
 /* ---- main menu ---- */
@@ -356,6 +357,7 @@ button.sm{padding:0 12px;font-weight:400}
   </div>
   <p class="note">Changes apply straight away.</p>
   <div class="row"><button id="sDone" class="go">Done</button></div></div></div>
+<div class="modal" id="mNew"><div class="box" style="max-width:420px"><h2>Start a new game?</h2><p id="newMsg"></p><div class="row"><button id="newNo">Keep playing</button><button id="newYes" class="go">New game</button></div></div></div>
 <div class="modal" id="mRules"><div class="box rules">
   <h2>How to play</h2>
   <p class="lead">Get rid of all your cards first. On the way, win tricks with <b>Kings and 10s</b> (10 points each) and <b>5s</b> (5 points). First to 1000 points wins.</p>
@@ -374,7 +376,8 @@ button.sm{padding:0 12px;font-weight:400}
   <h3>What you can play</h3>
   <table class="rtab">
     <tr><td>Single</td><td class="ex">9</td></tr>
-    <tr><td>Pair · Three of a kind</td><td class="ex">QQ · 777</td></tr>
+    <tr><td>Pair</td><td class="ex">QQ</td></tr>
+    <tr><td>Three of a kind</td><td class="ex">777</td></tr>
     <tr><td>Consecutive pairs (2 or more)</td><td class="ex">5566 · 778899</td></tr>
     <tr><td>Consecutive triples (2 or more)</td><td class="ex">444555</td></tr>
     <tr><td>Full house (triple + pair)</td><td class="ex">JJJ 44</td></tr>
@@ -929,9 +932,15 @@ $('bCall').onclick=()=>{$('cwin').textContent='+'+(G.callWin??50);$('close').tex
 $('cNo').onclick=closeAll;$('cYes').onclick=()=>{doCall(G,0);closeAll();render();};
 $('bRules').onclick=()=>$('mRules').classList.add('open');$('rDone').onclick=closeAll;
 $('bRec').onclick=showRecords;
-let newArm=null;$('bNew').onclick=()=>{const mid=G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
-  if(mid&&!newArm){$('bNew').textContent='Start over?';newArm=setTimeout(()=>{newArm=null;$('bNew').textContent='New game';},3000);return;}
-  clearTimeout(newArm);newArm=null;$('bNew').textContent='New game';newMatch();};
+// new game: ask first whenever a game is in progress, so a stray tap can't wipe it
+const inProgress=()=>G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
+let newThen=null;
+function askNew(then){if(!inProgress()){then();return;}newThen=then;
+  $('newMsg').textContent='Your current game (hand '+G.handNo+': '+G.scores.map((x,p)=>(p===0?'you':G.names[p])+' '+x).join(', ')+') will end.';
+  $('mNew').classList.add('open');}
+$('newNo').onclick=()=>{newThen=null;$('mNew').classList.remove('open');};
+$('newYes').onclick=()=>{$('mNew').classList.remove('open');const f=newThen;newThen=null;f&&f();};
+$('bNew').onclick=()=>askNew(()=>newMatch());
 $('bLog').onclick=e=>{e.stopPropagation();$('log').classList.toggle('open');};
 $('bLogX').onclick=()=>$('log').classList.remove('open');
 // tapping anywhere outside the log closes it (when it's shown as a panel over the game)
@@ -960,8 +969,7 @@ function showHome(){homeOpen=true;clearTimeout(timer);const sv=G&&G.phase!=='ove
 function hideHome(){homeOpen=false;$('home').classList.remove('open');hNewArm&&(clearTimeout(hNewArm),hNewArm=null,$('hNew').textContent='New game');render();schedule();}
 let hNewArm=null;
 $('hCont').onclick=hideHome;
-$('hNew').onclick=()=>{if(!$('hCont').hidden&&!hNewArm){$('hNew').textContent='Start over? Your game in progress ends';hNewArm=setTimeout(()=>{hNewArm=null;$('hNew').textContent='New game';},4000);return;}
-  clearTimeout(hNewArm);hNewArm=null;$('hNew').textContent='New game';newMatch();hideHome();};
+$('hNew').onclick=()=>askNew(()=>{newMatch();hideHome();});
 for(const b of document.querySelectorAll('.hlv button'))b.onclick=()=>{S.l1=S.l2=b.dataset.lv;saveS();if(G){G.levels[1]=G.levels[2]=b.dataset.lv;}showHome();};
 $('hRules').onclick=()=>$('mRules').classList.add('open');$('hSet').onclick=()=>$('bSet').click();$('hRec').onclick=showRecords;
 $('bHome').onclick=showHome;
