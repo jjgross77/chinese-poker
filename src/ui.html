@@ -198,6 +198,20 @@ button.sm{padding:0 12px;font-weight:400}
 .form select,.form input[type=text]{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;color:#1c1a1f}
 .form input[type=checkbox]{width:22px;height:22px;accent-color:#7c1d26}
 @media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr)}.log{display:none;position:fixed;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.5)}.log.open{display:block}.logbtn{display:inline-flex;align-items:center}}
+/* ---- main menu ---- */
+.home{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 50% 30%,#8a2230 0%,#5c1219 55%,#2c0b0e 100%);overflow:auto}
+.home.open{display:flex}
+.hcard{width:100%;max-width:420px;text-align:center}
+.hsuits{display:flex;justify-content:center;gap:10px;font-size:34px;margin-bottom:6px}.hsuits span{width:52px;height:68px;display:grid;place-items:center;background:var(--card);color:#1c1a1f;border-radius:9px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.hsuits span:nth-child(1){transform:rotate(-9deg) translateY(4px)}.hsuits span:nth-child(2){transform:rotate(-3deg)}.hsuits span:nth-child(3){transform:rotate(3deg)}.hsuits span:nth-child(4){transform:rotate(9deg) translateY(4px)}
+.hsuits .r{color:var(--cred)}.hsuits .g{color:#1d7a3a}.hsuits .b{color:#1f55c9}
+.home h1{font:800 40px/1.05 'Roboto Slab',serif;margin:16px 0 8px;letter-spacing:-.01em}
+.htag{color:var(--mute);margin:0 auto 22px;max-width:340px;line-height:1.4}
+.hbtns{display:flex;flex-direction:column;gap:10px}
+.hbtns>button{min-height:52px;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.hbtns small{font-size:13px;font-weight:500;opacity:.8}.hbtns>button[hidden]{display:none}
+.hlv{display:flex;align-items:center;gap:6px;justify-content:center;color:var(--mute);font-size:14px}.hlv button{min-height:36px;padding:0 14px}.hlv button.on{background:var(--gold);color:#2a1503;border-color:var(--gold);font-weight:700}
+.hrow{display:flex;gap:8px}.hrow button{flex:1;min-height:44px}
 /* ---- phones: everything on one screen, actions in the thumb zone ---- */
 .menubtn{display:none}.logx{display:none}
 @media(max-width:1100px){.logx{display:inline-flex;float:right;min-height:34px;min-width:40px;align-items:center;justify-content:center;font-size:16px;padding:0 8px}.log{z-index:700!important}}.toolsbtn{display:none}.tmenu{display:contents}
@@ -258,11 +272,24 @@ button.sm{padding:0 12px;font-weight:400}
 @media(prefers-reduced-motion:reduce){.seat.lowflash{animation:none}.toast{transition:none}.act.pop>*,button.passb.must{animation:none}.hand .card{transition:none}.think::after{animation:none;content:'...'}}
 </style></head><body>
 <div id="app">
+<section class="home" id="home" aria-label="Main menu">
+  <div class="hcard">
+    <div class="hsuits" aria-hidden="true"><span>♠</span><span class="r">♥</span><span class="g">♣</span><span class="b">♦</span></div>
+    <h1>Chinese Poker</h1>
+    <p class="htag">A shedding game for three, with a deck and a half. Go out first, keep your Kings and 10s.</p>
+    <div class="hbtns">
+      <button id="hCont" class="go" hidden>Continue game<small id="hContSub"></small></button>
+      <button id="hNew">New game</button>
+      <div class="hlv" role="group" aria-label="Opponents"><span>Opponents</span><button data-lv="sharp">Sharp</button><button data-lv="expert">Expert</button></div>
+      <div class="hrow"><button id="hRules">Rules</button><button id="hSet">Settings</button><button id="hRec">Records</button></div>
+    </div>
+  </div>
+</section>
   <header class="top">
     <h1>Chinese Poker</h1>
     <div class="scores" id="scores"></div>
     <span class="hno" id="hno"></span>
-    <button id="bMenu" class="menubtn" aria-label="Menu" aria-expanded="false">☰</button><div class="menu" id="menu"><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button><button id="bNew">New game</button></div>
+    <button id="bMenu" class="menubtn" aria-label="Menu" aria-expanded="false">☰</button><div class="menu" id="menu"><button id="bHome">Main menu</button><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button><button id="bNew">New game</button></div>
   </header>
   <main class="table">
     <section class="seat" id="s1"></section>
@@ -399,7 +426,7 @@ function extraPause(){if(seenK>G.log.length)seenK=0;let x=0;
       x=Math.max(x,Math.min(6,n-1)*120+(big?800:0));}
     else if(e.t==='call'||e.t==='out')x=Math.max(x,800);}
   seenK=G.log.length;return Math.min(1500,x)*delay()/1300;}
-function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash)return;if(G.turn!==0){const x=extraPause(),base=delay()*(G.hands[G.turn].length<4?0.6:1); // with 3 or fewer cards (so no bombs) there's little to weigh: play quicker
+function schedule(){clearTimeout(timer);if(!G||G.phase!=='play'||flash||homeOpen)return;if(G.turn!==0){const x=extraPause(),base=delay()*(G.hands[G.turn].length<4?0.6:1); // with 3 or fewer cards (so no bombs) there's little to weigh: play quicker
   if(G.levels[G.turn]==='expert'){paceT=performance.now()+base+x;timer=setTimeout(botStep,150);}else timer=setTimeout(botStep,base+x);}}
 function botStep(){if(G.phase!=='play'||G.turn===0)return;const p=G.turn;
   if(G.levels[p]==='expert'){ // think in small slices so the page stays responsive
@@ -888,12 +915,30 @@ $('sDone').onclick=()=>{S.target=+$('oTarget').value;S.n1=$('oN1').value.trim()|
 for(const m of document.querySelectorAll('.modal'))m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mEnd')closeAll();});
 const ro=new ResizeObserver(()=>G&&render());ro.observe($('hand'));
 
+
+// ---- main menu ----
+let homeOpen=false;
+function showHome(){homeOpen=true;clearTimeout(timer);const sv=G&&G.phase!=='over'&&(G.handNo>1||G.hasPlayed.some(Boolean));
+  $('hCont').hidden=!sv;$('hNew').classList.toggle('go',!sv);
+  if(sv)$('hContSub').textContent='Hand '+G.handNo+' · '+G.scores.map((x,p)=>(p===0?'You':G.names[p])+' '+x).join(' · ');
+  for(const b of document.querySelectorAll('.hlv button'))b.classList.toggle('on',S.l1===b.dataset.lv&&S.l2===b.dataset.lv);
+  $('home').classList.add('open');}
+function hideHome(){homeOpen=false;$('home').classList.remove('open');hNewArm&&(clearTimeout(hNewArm),hNewArm=null,$('hNew').textContent='New game');render();schedule();}
+let hNewArm=null;
+$('hCont').onclick=hideHome;
+$('hNew').onclick=()=>{if(!$('hCont').hidden&&!hNewArm){$('hNew').textContent='Start over? Your game in progress ends';hNewArm=setTimeout(()=>{hNewArm=null;$('hNew').textContent='New game';},4000);return;}
+  clearTimeout(hNewArm);hNewArm=null;$('hNew').textContent='New game';newMatch();hideHome();};
+for(const b of document.querySelectorAll('.hlv button'))b.onclick=()=>{S.l1=S.l2=b.dataset.lv;saveS();if(G){G.levels[1]=G.levels[2]=b.dataset.lv;}showHome();};
+$('hRules').onclick=()=>$('mRules').classList.add('open');$('hSet').onclick=()=>$('bSet').click();$('hRec').onclick=showRecords;
+$('bHome').onclick=showHome;
 document.body.classList.toggle('two',!S.four);
 function loadSaved(){try{const t=localStorage.getItem('cpGame');if(!t)return null;const o=JSON.parse(t);return o&&o.G&&o.G.hands&&o.v===1?o:null;}catch(e){return null;}}
 function start(data){
   if(!(data&&data.G&&data.G.hands))data=loadSaved()||{};
-  if(data&&data.G&&data.G.hands){G=data.G;render();if(G.phase==='play')schedule();else if(G.phase==='handover'||G.phase==='over')showEnd();}
-  else newMatch();}
+  homeOpen=true;
+  if(data&&data.G&&data.G.hands){G=data.G;render();if(G.phase==='handover'||G.phase==='over')showEnd();}
+  else newMatch();
+  if(!(G.phase==='handover'||G.phase==='over'))showHome();}
 window.claude?.hot?.snapshot?.(()=>({G}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
