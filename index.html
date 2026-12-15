@@ -47,6 +47,7 @@ button.call{border-color:var(--gold);color:var(--gold)}
 .badge.out{background:var(--ink);color:var(--felt2)}
 .meta{color:var(--mute);font-size:13px}.meta b{color:var(--ink);font:700 15px 'Roboto Slab',serif}
 .backs{position:relative;height:52px}
+.fd{display:none;position:relative;width:19px;height:15px;vertical-align:-2px;margin-right:5px}.fd i{position:absolute;top:0;width:11px;height:15px;border-radius:2px;background:repeating-linear-gradient(45deg,#1d3b6e 0 2px,#244a86 2px 4px);border:1px solid var(--card);box-shadow:0 1px 1px rgba(0,0,0,.4)}
 .back{position:absolute;top:0;width:36px;height:52px;border-radius:5px;background:repeating-linear-gradient(45deg,#1d3b6e 0 4px,#244a86 4px 8px);border:2px solid var(--card);box-shadow:0 1px 2px rgba(0,0,0,.4)}
 .act{min-height:46px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pass{font-weight:700;color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:4px 10px}
@@ -243,6 +244,7 @@ button.sm{padding:0 12px;font-weight:400}
   /* opponents: one slim strip each; the turn shows as a coloured edge */
   .seat{padding:5px 8px;gap:2px;min-height:0}.seat .ord,.seat .backs{display:none}.seat .who{font-size:15px}.seat .meta{font-size:12px}
   .seat .act{min-height:28px}.mini{--cw:24px}.seat .won{display:none}.seat .wrow{display:flex;padding-left:0;min-height:0}.seat .wrow .card{--cw:18px;margin-left:0}.seat .wrow .card+.card{margin-left:-11px}.seat .wrow .card .ix span{display:none}
+  .seat .fd{display:inline-block}
   .seat .ptsb{text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
   .seat.wopen .wrow{flex-wrap:wrap;gap:3px}.seat.wopen .wrow .card{--cw:26px}.seat.wopen .wrow .card+.card{margin-left:0}.seat.wopen .wrow .card .ix span{display:block}.seat.nexts{border-color:rgba(255,215,120,.45)}
   .center{min-height:0;overflow:hidden}.trick{min-height:0}.med{--cw:42px}.ctitle{font-size:13px}
@@ -1167,7 +1169,7 @@ function render(){
     $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'')+(wonOpen.has(p)?' wopen':'');
     $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag" tabindex="0" data-lv="'+(LVDESC[G.levels[p]]?G.levels[p]:'sharp')+'" title="'+LVDESC[LVDESC[G.levels[p]]?G.levels[p]:'sharp']+'">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
       '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
-      (h.length?backs:'')+'<div class="meta">'+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b class="ptsb" role="button" tabindex="0" title="Show the point cards '+esc(G.names[p])+' has won">'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
+      (h.length?backs:'')+'<div class="meta">'+(h.length&&!S.show?'<span class="fd" aria-hidden="true">'+'<i></i>'.repeat(h.length>10?3:h.length>5?2:1).replace(/<i>/g,(m,o)=>'<i style="left:'+(o/7*4)+'px">')+'</span>':'')+(low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b class="ptsb" role="button" tabindex="0" title="Show the point cards '+esc(G.names[p])+' has won">'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
       '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
   // centre
   let ch='';
