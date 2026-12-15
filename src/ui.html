@@ -88,7 +88,8 @@ button.danger:disabled:not(.called){opacity:.3;box-shadow:none}
 .heval details:not([open]),.hintline details:not([open]),.arrnote details:not([open]){display:inline-block;margin-left:10px}.heval details[open],.hintline details[open],.arrnote details[open]{margin-top:2px}
 .heval .rec{font-weight:500}.heval .rec.y{color:#d8f5c0}.heval .rec.n{color:#ffc2b8}
 .arrnote{font-size:13px;color:var(--mute);background:rgba(0,0,0,.18);border-radius:8px;padding:5px 10px}.arrnote b{color:var(--ink);font-weight:500}
-.arrnote .x{min-height:0;height:22px;padding:0 6px;font-size:12px;border:0;background:transparent;color:var(--mute)}
+.hintline .x{float:right;margin:-2px -6px 0 4px}
+.arrnote .x,.hintline .x{min-height:0;height:22px;padding:0 6px;font-size:12px;border:0;background:transparent;color:var(--mute)}
 .hintline{font-size:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .hintline b{color:var(--gold);font-weight:700}.hintline .chk{color:var(--mute)}.hintline .ok{color:#d8f5c0}.hintline .alt{color:#ffe3a3}
 .hintline .use{min-height:0;height:24px;padding:0 8px;font-size:12px;margin-left:6px}
@@ -145,6 +146,7 @@ button.blabel{display:inline-flex;align-items:center;gap:4px;overflow:hidden}but
 .tiny{--cw:26px}.tiny .pv,.tiny .pip{display:none}.tiny .ix{left:3px;top:2px}.tiny .ix span{font-size:9px}
 .mywon{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mywon:empty{display:none}
+.twon{display:none}
 .hint{font-size:13px;color:var(--mute)}
 .track{width:100%;max-width:540px;background:rgba(0,0,0,.18);border-radius:12px;padding:8px 10px}
 .th,.tl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
@@ -275,6 +277,11 @@ button.sm{padding:0 12px;font-weight:400}
   .acts{position:sticky;bottom:calc(-8px - env(safe-area-inset-bottom));background:#4a0f15;padding:4px 0 calc(8px + env(safe-area-inset-bottom));margin-bottom:calc(-8px - env(safe-area-inset-bottom));z-index:400}
   .balt{font-size:12px}.balt button{min-height:30px;font-size:12px;padding:0 8px}
   .mywon{order:4}.hand{order:5;margin-top:12px}
+  .center{overflow-y:auto;overscroll-behavior:contain}
+  .twon{display:flex;margin-left:auto;align-self:center;min-width:0;overflow:hidden;cursor:pointer}.twon:empty{display:none}
+  .twon .wrow{display:flex;padding-left:0;min-height:0;flex-wrap:nowrap}.twon .wrow .card{--cw:22px;margin-left:0}.twon .wrow .card+.card{margin-left:-12px}.twon .wrow .card .ix span{display:none}
+  .twon.open{position:absolute;right:0;top:calc(100% + 4px);z-index:450;background:#2a0a0e;padding:6px;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.6);max-width:100%}
+  .twon.open .wrow{flex-wrap:wrap;gap:3px}.twon.open .wrow .card{--cw:28px}.twon.open .wrow .card+.card{margin-left:0}.twon.open .wrow .card .ix span{display:block}
   .acts{order:6;display:flex;gap:6px}.acts button{flex:1;min-width:0;padding:0 8px;font-size:16px;min-height:46px}
   .hint{display:none}.won.ov .card{margin-left:-15px}
   .form{grid-template-columns:minmax(0,1fr) minmax(150px,1.3fr);gap:8px 10px}.form label{font-size:15px;line-height:1.25}.form select,.form input[type=text]{width:100%;min-width:0}
@@ -329,6 +336,7 @@ button.sm{padding:0 12px;font-weight:400}
           <button id="bGroup" class="sm" title="Move the selected cards together at the right end">Group</button>
           <button id="bSort" class="sm" title="Sort your hand by rank">Sort</button>
           <button id="bClear" class="sm">Clear</button>
+          <div class="twon" id="mywonT" title="Point cards you have won (tap to expand)"></div>
         </div>
         <div class="btns acts">
           <button id="bCall" class="danger" title="Bet 50 points that you go out first">Call it <small>±50</small></button>
@@ -575,9 +583,9 @@ function render(){
   else if(!my)st=esc(nm(G.turn))+' to play.';
   else if(!canPlay)st='<b class="nl">No legal play</b> Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.';
   else if(!cs.length)st=G.trick.top?(narrowUI()?'Beat '+esc(describe(G.trick.top))+' or pass':'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.'):(narrowUI()?'Your lead':'Your lead. Play any hand.')+(G.firstLead&&G.need3D?(narrowUI()?' (include the 3♦)':' It must include the 3♦.'):'');
-  else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb?' (a bomb!)':'')+(cs.length===G.hands[0].length?'. <b>Those are your last cards: play them to go out!</b>':'. Ready to play.');cls='ok';}else{st=esc(L.combo&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(L.why);cls='bad';}}
+  else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb&&!/bomb/i.test(describe(L.combo))?' (a bomb!)':'')+(cs.length===G.hands[0].length?'. <b>Those are your last cards: play them to go out!</b>':'. Ready to play.');cls='ok';}else{st=esc(L.combo&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(L.why);cls='bad';}}
   const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> cards · <b>'+G.captured[0]+'</b> pts'+(narrowUI()?'':' won')+(G.called[0]?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st · leads next hand</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
-  $('mywon').innerHTML=G.capCards[0].length?'<span class="meta">Your points</span>'+wonRow(0):'';
+  {const wr=G.capCards[0].length?wonRow(0):'',nu=narrowUI();$('mywon').innerHTML=wr&&!nu?'<span class="meta">Your points</span>'+wr:'';$('mywonT').innerHTML=nu?wr:'';}
   const ma=T.acts[0];
   $('status').className='status '+cls;$('status').innerHTML=st+mine+(ma&&!my?(ma.pass?' <span class="pass">You passed</span>':''):'');
   $('bPlay').disabled=!(my&&cs.length&&legal(G,0,cs).ok)||hintPend===hintKey();
@@ -593,7 +601,7 @@ function render(){
   const canCallNow=G.phase==='play'&&!G.hasPlayed[0]&&!(G.hasPassed&&G.hasPassed[0])&&!G.called[0]&&!G.out[0];
   if(S.practice&&canCallNow&&needCallSim())startCallSim();
   const hl=$('hintline'),hu=G.hintUI,showH=hu&&hu.key===hintKey()&&G.turn===0&&G.phase==='play';hl.hidden=!showH;
-  if(showH)setHTML(hl,hu.html+(canCallNow&&!S.practice?'<span class="hintcall">Calling: '+callBit()+'</span>':'')+(hu.det?'<details><summary>Details</summary>'+hu.det+'</details>':''));
+  if(showH)setHTML(hl,hu.html+' <button class="x" id="hlx" aria-label="Dismiss hint">✕</button>'+(canCallNow&&!S.practice?'<span class="hintcall">Calling: '+callBit()+'</span>':'')+(hu.det?'<details><summary>Details</summary>'+hu.det+'</details>':''));
   try{ // a panel problem must never stop your hand from drawing
   if(S.practice){if(!G.eval0||G.eval0.padj===undefined)G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead);const e=G.eval0;
     const tag=e.top<=50?'top '+e.top+'%':'bottom '+Math.max(1,101-e.top)+'%';
@@ -951,7 +959,9 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
     let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· '+(GAx?'+'+Math.max(0.1,(wp(C,1)-wp(C,0))*100).toFixed(1)+'% chance to win the game vs ':'about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than ')+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
     hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
-$('hintline').addEventListener('click',e=>{if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
+$('mywonT').addEventListener('click',()=>$('mywonT').classList.toggle('open'));
+document.addEventListener('click',e=>{const t=$('mywonT');if(t.classList.contains('open')&&!t.contains(e.target))t.classList.remove('open');},true);
+$('hintline').addEventListener('click',e=>{if(e.target.id==='hlx'){G.hintUI=null;render();return;}if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});
 $('bCall').onclick=()=>{$('cwin').textContent='+'+(G.callWin??50);$('close').textContent='−'+(G.callLose??50);$('mCall').classList.add('open');};
 $('cNo').onclick=closeAll;$('cYes').onclick=()=>{doCall(G,0);closeAll();render();};
 $('bRules').onclick=()=>$('mRules').classList.add('open');$('rDone').onclick=closeAll;
