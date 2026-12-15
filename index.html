@@ -210,7 +210,7 @@ button.sm{padding:0 12px;font-weight:400}
 .hbtns{display:flex;flex-direction:column;gap:10px}
 .hbtns>button{min-height:52px;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .hbtns small{font-size:13px;font-weight:500;opacity:.8}.hbtns>button[hidden]{display:none}
-.hlv{display:flex;align-items:center;gap:6px;justify-content:center;color:var(--mute);font-size:14px}.hlv button{min-height:36px;padding:0 14px}.hlv button.on{background:var(--gold);color:#2a1503;border-color:var(--gold);font-weight:700}
+.hlvd{margin:2px 0 0;font-size:13px;line-height:1.35;min-height:2.7em;color:var(--mute)}.hlvw{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--mute);font-size:13px;margin:2px 0}.hlv{display:flex;gap:6px;width:100%}.hlv button{flex:1;min-height:40px;padding:0 6px}.hlv button.on{background:var(--gold);color:#2a1503;border-color:var(--gold);font-weight:700}
 .hrow{display:flex;gap:8px}.hrow button{flex:1;min-height:44px}
 /* ---- phones: everything on one screen, actions in the thumb zone ---- */
 .menubtn{display:none}.logx{display:none}
@@ -280,7 +280,7 @@ button.sm{padding:0 12px;font-weight:400}
     <div class="hbtns">
       <button id="hCont" class="go" hidden>Continue game<small id="hContSub"></small></button>
       <button id="hNew">New game</button>
-      <div class="hlv" role="group" aria-label="Opponents"><span>Opponents</span><button data-lv="sharp">Sharp</button><button data-lv="expert">Expert</button></div>
+      <div class="hlvw"><span>Opponents</span><div class="hlv" role="group" aria-label="Opponents"><button data-lv="easy">Easy</button><button data-lv="medium">Medium</button><button data-lv="sharp">Sharp</button><button data-lv="expert">Expert</button></div><p class="hlvd" id="hLvD"></p></div>
       <div class="hrow"><button id="hRules">Rules</button><button id="hSet">Settings</button><button id="hRec">Records</button></div>
     </div>
   </div>
@@ -1019,7 +1019,7 @@ const ASSUME=['Point cards you win stay face up in front of you (shown under eac
  'You can\u2019t call it once you have passed.'];
 $('assume').innerHTML=ASSUME.map(a=>'<li>'+esc(a)+'</li>').join('');
 
-const DEF={target:1000,n1:'Ruby',n2:'Jasper',l1:'sharp',l2:'sharp',speed:1300,rule3D:false,show:false,four:true,bombs:true,memory:'human',practice:false,stake:50};
+const DEF={target:1000,n1:'Ruby',n2:'Jasper',l1:'medium',l2:'medium',speed:1300,rule3D:false,show:false,four:true,bombs:true,memory:'human',practice:false,stake:50};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('b2opts2')||'{}'));}catch(e){}
 S.speed={1700:2000,1100:1300,500:600,800:1300,350:600}[S.speed]||S.speed;
@@ -1541,6 +1541,7 @@ function showHome(){homeOpen=true;clearTimeout(timer);const sv=G&&G.phase!=='ove
   $('hCont').hidden=!sv;$('hNew').classList.toggle('go',!sv);
   if(sv)$('hContSub').textContent='Hand '+G.handNo+' · '+G.scores.map((x,p)=>(p===0?'You':G.names[p])+' '+x).join(' · ');
   for(const b of document.querySelectorAll('.hlv button'))b.classList.toggle('on',S.l1===b.dataset.lv&&S.l2===b.dataset.lv);
+  $('hLvD').textContent=S.l1===S.l2?(LVDESC[S.l1]||''):'Your opponents are set to different levels in Settings.';
   $('home').classList.add('open');}
 function hideHome(){homeOpen=false;$('home').classList.remove('open');hNewArm&&(clearTimeout(hNewArm),hNewArm=null,$('hNew').textContent='New game');render();schedule();}
 let hNewArm=null;
