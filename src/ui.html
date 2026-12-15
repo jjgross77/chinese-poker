@@ -206,10 +206,11 @@ button.sm{padding:0 12px;font-weight:400}
 .rmore{margin-top:10px;border-top:1px solid #e2d6c2;padding-top:8px}.rmore summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
 /* ---- tutorial ---- */
 .box.tut{max-width:min(640px,96vw)}.tstep{font-size:13px;color:#7a6a5a;letter-spacing:.04em;text-transform:uppercase}
-.tut h2{margin:2px 0 6px}.tut p{line-height:1.45}
+.tut h2{margin:2px 0 6px}.tut p,.tut .ttext{line-height:1.45}.tut .ttext{margin:0 0 8px}.tut ol{padding-left:22px;margin:6px 0}.tut ol li{margin:4px 0}
 .ttable{background:linear-gradient(#7c1d26,#5c1219);border-radius:12px;padding:12px;color:var(--ink);display:flex;flex-direction:column;gap:10px;margin:10px 0}
 .ttable:empty{display:none}.ttable .tlab{font-size:13px;color:var(--mute)}.ttable .tlab b{color:var(--ink)}
 .tcards{display:flex;flex-wrap:wrap;gap:5px}.tcards .card{--cw:42px}
+.tcards.tsm{gap:0;flex-wrap:nowrap}.tcards.tsm .card{--cw:30px}.tcards.tsm .card+.card{margin-left:-8px}.tcards.tsm .card .pv,.tcards.tsm .card .pip{display:none}
 .thand .card{cursor:pointer;transition:transform .12s}.thand .card.on{transform:translateY(-10px);box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4)}
 .tfb{min-height:1.4em;font-weight:600;margin:4px 0}.tfb.ok{color:#1d7a3a}.tfb.no{color:#a3142a}
 .tut .row{display:flex;gap:8px;align-items:center}.tut .row button[hidden]{display:none}
@@ -370,7 +371,7 @@ button.sm{padding:0 12px;font-weight:400}
 <div class="modal" id="mTut"><div class="box tut">
   <div class="tstep" id="tStep"></div>
   <h2 id="tTitle"></h2>
-  <p id="tText"></p>
+  <div id="tText" class="ttext"></div>
   <div class="ttable" id="tTable"></div>
   <p class="tfb" id="tFb" aria-live="polite"></p>
   <div class="row"><button id="tSkip" class="sm">Leave tutorial</button><span style="flex:1"></span><button id="tPass">Pass</button><button id="tPlay" class="go">Play</button><button id="tNext" class="go">Next</button></div>
@@ -994,7 +995,13 @@ $('hRules').onclick=()=>$('mRules').classList.add('open');$('hSet').onclick=()=>
 $('bHome').onclick=showHome;
 // ---- tutorial: a few hands-on lessons, each checked with the real rules ----
 const TUT=[
- {t:'Beat a single',x:'Ruby led a single 9. To beat it, play one card that ranks higher. Tap a card, then Play.',who:'Ruby',top:'9c',hand:'4s 7h Jd Kc 2s',goal:'beat',
+ {t:'The game in a nutshell',x:'Three players: you and two computer players, Ruby and Jasper. A deck and a half (78 cards) is dealt out, 26 cards each. Every hand you have two goals: get rid of all your cards before the others, and win point cards along the way.',info:true,
+  show:[{l:'<b>Point cards</b>: Kings and 10s are worth 10, 5s are worth 5',c:'Ks Th 5c'}],ok:'Points add up across hands. The first player to reach 1000 points wins the game.'},
+ {t:'Which cards are high',x:'Cards rank from 3 (lowest) up to Ace, and then 2 is the highest of all. Suits never matter: a 9♠ and a 9♥ are equal.',info:true,
+  show:[{l:'Lowest → highest',c:'3s 4h 5c 6d 7s 8h 9c Td Js Qh Kc Ad 2s'}]},
+ {t:'How a hand is played',x:'',xh:'A hand is played in rounds called <b>tricks</b>:<ol><li>One player starts the trick by playing some cards. This is called <b>leading</b>.</li><li>Going around the table, each player either plays something that <b>beats</b> it, or <b>passes</b>.</li><li>When everyone else has passed, the last player who played <b>wins the trick</b>, keeps any point cards in it, and leads the next one.</li></ol>',info:true,
+  ok:'That repeats until players run out of cards. Next, you’ll try it: the cards on the table are what you need to beat.'},
+ {t:'Beat a single',x:'Ruby started this trick by playing a single 9. To beat a single card, play one card that ranks higher. Tap a card in your hand to pick it, then tap Play.',who:'Ruby',top:'9c',hand:'4s 7h Jd Kc 2s',goal:'beat',
   ok:'Nice. Ranks go 3, 4 … 10, J, Q, K, A, and 2 is the highest of all. Suits never matter.',
   ok2:{r:12,m:'That works, but a 2 is the strongest single there is. Save 2s for when you need them: a J or K beats a 9 just fine.'}},
  {t:'Same kind, same size',x:'Jasper led a pair of 8s. You have to answer with the same kind of hand: a higher pair.',who:'Jasper',top:'8s 8h',hand:'5c 5d Qs Qh 9c As',goal:'beat',
@@ -1014,9 +1021,10 @@ const TUT=[
 let tutI=0,tutSel=new Set(),tutDone=false;
 const tutCards=str=>str?str.split(' ').map((t,i)=>{const R=t.slice(0,-1)==='T'?'10':t.slice(0,-1);return {r:['3','4','5','6','7','8','9','10','J','Q','K','A','2'].indexOf(R),s:'shcd'.indexOf(t.slice(-1)),id:9000+i};}):[];
 function tutShow(){const L=TUT[tutI];tutSel=new Set();tutDone=!!L.info;
-  $('tStep').textContent=(tutI+1)+' of '+TUT.length;$('tTitle').textContent=L.t;$('tText').textContent=L.x;
+  $('tStep').textContent=(tutI+1)+' of '+TUT.length;$('tTitle').textContent=L.t;if(L.xh)$('tText').innerHTML=L.xh;else $('tText').textContent=L.x;
   $('tFb').textContent=L.info&&L.ok?L.ok:'';$('tFb').className='tfb';
-  let h='';if(!L.info){h+=L.top?'<div class="tlab"><b>'+L.who+'</b> played</div><div class="tcards">'+tutCards(L.top).map(c=>cardHTML(c)).join('')+'</div>':'<div class="tlab"><b>Your lead</b>: the table is empty</div>';
+  let h='';if(L.show)for(const g of L.show)h+='<div class="tlab">'+g.l+'</div><div class="tcards'+(g.c.split(' ').length>8?' tsm':'')+'">'+tutCards(g.c).map(c=>cardHTML(c)).join('')+'</div>';
+  if(!L.info){h+=L.top?'<div class="tlab"><b>'+L.who+'</b> played</div><div class="tcards">'+tutCards(L.top).map(c=>cardHTML(c)).join('')+'</div>':'<div class="tlab"><b>Your lead</b>: the table is empty</div>';
     h+='<div class="tlab"><b>Your hand</b></div><div class="tcards thand">'+tutCards(L.hand).map(c=>cardHTML(c)).join('')+'</div>';}
   $('tTable').innerHTML=h;
   $('tPass').hidden=!!L.info||!L.top;$('tPlay').hidden=!!L.info;$('tNext').hidden=!L.info;$('tNext').textContent=L.end?'Play a game on Easy':'Next';
