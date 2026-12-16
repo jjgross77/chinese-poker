@@ -37,6 +37,7 @@ button.call{border-color:var(--gold);color:var(--gold)}
 .hno{color:var(--mute);font-size:13px;white-space:nowrap}
 .table{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"w c e" "w c e" "y y y";gap:10px;padding:14px max(16px,2vw) 10px;
   background:radial-gradient(ellipse at 50% 38%,var(--felt) 0%,var(--felt2) 78%);box-shadow:inset 0 0 0 10px #3f1015,inset 0 0 60px rgba(0,0,0,.45);overflow:hidden}
+.mrow{display:contents}
 .seat{border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.16);border:1px solid transparent;align-self:start;display:grid;gap:6px}
 .seat.turn,.you.turn{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px rgba(243,195,79,.25)}
 #s1{grid-area:w}#s2{grid-area:e}
@@ -248,6 +249,7 @@ button.sm{padding:0 12px;font-weight:400}
   .seat .act{min-height:28px}.mini{--cw:24px}.seat .won{display:none}.seat .wrow{display:flex;padding-left:0;min-height:0}.seat .wrow .card{--cw:18px;margin-left:0}.seat .wrow .card+.card{margin-left:-11px}.seat .wrow .card .ix span{display:none}
   .seat .fd{display:inline-block}
   .seat .ptsb{text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+  .seat .mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.seat.wopen .mrow .wrow{flex-basis:100%}.seat .act.none{display:none}
   .seat.wopen .wrow{flex-wrap:wrap;gap:3px}.seat.wopen .wrow .card{--cw:26px}.seat.wopen .wrow .card+.card{margin-left:0}.seat.wopen .wrow .card .ix span{display:block}.seat.nexts{border-color:rgba(255,215,120,.45)}
   .center{min-height:0;overflow:hidden}.trick{min-height:0}.med{--cw:42px}.ctitle{font-size:13px}
   /* your area: status, tools, notes, hand, then the main buttons at the bottom */
@@ -559,8 +561,8 @@ function render(){
     $('s'+p).className='seat'+(low?' low':'')+(firstLow?' lowflash':'')+(turn?' turn':'')+(nxt===p&&!turn?' nexts':'')+(fresh&&lastAct.kind==='play'?' jp':'')+(wonOpen.has(p)?' wopen':'');
     $('s'+p).innerHTML='<div class="who"><span class="nm">'+esc(G.names[p])+'</span><span class="tag" tabindex="0" data-lv="'+(LVDESC[G.levels[p]]?G.levels[p]:'sharp')+'" title="'+LVDESC[LVDESC[G.levels[p]]?G.levels[p]:'sharp']+'">'+({easy:'Easy',medium:'Medium',expert:'Expert'}[G.levels[p]]||'Sharp')+'</span>'+(G.called[p]?'<span class="badge">Called it</span>':'')+(place>=0&&!narrowUI()?'<span class="badge out">Out '+(place?'2nd':'1st')+(place===0?' · leads next hand':'')+'</span>':'')+'</div>'+
       '<div class="ord">'+(nxt===p&&!turn?'<b>Next to play</b> · ':'')+'plays after '+esc(p===1?'you':G.names[p-1])+'</div>'+
-      (h.length?backs:'')+'<div class="meta">'+(h.length&&!S.show?'<span class="fd" aria-hidden="true">'+'<i></i>'.repeat(h.length>10?3:h.length>5?2:1).replace(/<i>/g,(m,o)=>'<i style="left:'+(o/7*4)+'px">')+'</span>':'')+(place>=0&&narrowUI()?'<span class="badge out">Out '+(place?'2nd':'1st')+'</span>':low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b class="ptsb" role="button" tabindex="0" title="Show the point cards '+esc(G.names[p])+' has won">'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+
-      '<div class="act'+(fresh?' pop':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
+      (h.length?backs:'')+'<div class="mrow"><div class="meta">'+(h.length&&!S.show?'<span class="fd" aria-hidden="true">'+'<i></i>'.repeat(h.length>10?3:h.length>5?2:1).replace(/<i>/g,(m,o)=>'<i style="left:'+(o/7*4)+'px">')+'</span>':'')+(place>=0&&narrowUI()?'<span class="badge out">Out '+(place?'2nd':'1st')+'</span>':low?'<span class="lowchip">'+(h.length<=2?'Only ':'')+h.length+' card'+(h.length>1?'s':'')+' left</span>':countTxt(h.length))+' · <b class="ptsb" role="button" tabindex="0" title="Show the point cards '+esc(G.names[p])+' has won">'+G.captured[p]+'</b> pts'+(narrowUI()?'':' won')+'</div>'+wonRow(p)+'</div>'+
+      '<div class="act'+(fresh?' pop':'')+(place>=0&&!a&&!turn?' none':'')+'">'+(turn?'<span class="think">Thinking</span>':a?(a.pass?'<span class="pass">Pass</span>':'<div class="won ov">'+a.cards.map(c=>cardHTML(c,'mini')).join('')+'</div>'):'')+'</div>';}
   // centre
   let ch='';
   if(flash){ch=earlier(flash.plays,1)+pileOpen(lastCards(flash.last))+(flash.top?lastCards(flash.last).map(c=>cardHTML(c,'med')).join(''):'')+'</div><div class="ctitle">'+esc(nm(flash.w))+(flash.w===0?' take':' takes')+' the trick <span class="chip">+'+flash.pts+'</span></div>';}
