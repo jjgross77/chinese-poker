@@ -1314,6 +1314,9 @@ function findBombs(hand){
   for(let r=0;r<13;r++)if(b[r].length>=4&&!br.has('k'+r)){groups.push({key:'k'+r,label:['','','','','Four','Five','Six'][b[r].length]+' '+RN[r]+'s',cards:b[r]});b[r].forEach(c=>used.add(c.id));}
   const rest=hand.filter(c=>!used.has(c.id)&&!ug.has(c.id));
   for(const run of sfRuns(rest)){if(br.has('f'+run.s+'-'+run.lo))continue;const cs=sfCards(rest,run.s,run.lo,run.hi);groups.push({key:'f'+run.s+'-'+run.lo,label:RN[run.lo]+'–'+RN[run.hi]+' '+SUIT[run.s]+' flush',cards:cs});cs.forEach(c=>used.add(c.id));}
+  // a four-of-a-kind given up for a straight flush can still leave four or more of that rank: keep those as a bomb
+  for(const k of br){if(k[0]!=='k'||br.has('x'+k.slice(1)))continue;const r=+k.slice(1),left=hand.filter(c=>c.r===r&&!used.has(c.id)&&!ug.has(c.id));
+    if(left.length>=4){groups.push({key:'x'+r,label:['','','','','Four','Five','Six'][left.length]+' '+RN[r]+'s',cards:left});left.forEach(c=>used.add(c.id));}}
   // alternative groupings: a straight flush that overlaps a four-of-a-kind (or the reverse)
   const alts=[];
   for(const run of sfRuns(hand)){const key='f'+run.s+'-'+run.lo;if(groups.some(g=>g.key===key))continue;
@@ -1550,7 +1553,7 @@ $('bArrange').onclick=()=>{if(busy)return;
     G.arrDet=det;arrangeBy(plays,msg);},()=>G.hands[0].map(c=>c.id).join());};
 let ALTS=[];
 $('balt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=ALTS[+b.dataset.i];if(!a)return;
-  G.broken=(G.broken||[]).filter(k=>!a.unbrk.includes(k)).concat(a.brk);render();});
+  G.broken=(G.broken||[]).filter(k=>!a.unbrk.includes(k)&&!a.unbrk.includes('k'+k.slice(1))).concat(a.brk);render();});
 $('bRegroup').onclick=()=>{const c=countsOf(G.hands[0]),byId={};for(const x of G.hands[0])byId[x.id]=x;G.broken=[];G.ugroups=(G.ugroups||[]).filter(g=>!g.some(id=>byId[id]&&c[byId[id].r]>=4));G.arranged=false;render();};
 $('bSort').onclick=()=>{G.ugroups=[];G.arranged=false;G.ubombs=[];const rk={};for(const c of G.hands[0])rk[c.id]=c;G.order0.sort((a,b)=>rk[a].r-rk[b].r||rk[a].s-rk[b].s||a-b);render();};
 $('hand').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){const c=e.target.closest('.card');if(c){e.preventDefault();const id=+c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render();const n=$('hand').querySelector('[data-id="'+id+'"]');n&&n.focus();}}});
