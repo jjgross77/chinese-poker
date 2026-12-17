@@ -265,8 +265,12 @@ function callFeatures(hand,leading){const pl=makePlan(hand),sc=heScore(pl,leadin
   return [1,sc.ctl,sc.low,leading?1:0,bombs,c[12],c[11],pl.filter(x=>x.type==='single'&&x.top<=7).length,pl.filter(x=>x.type==='pair'&&x.top<=7).length,nonbomb,Math.max(0,nonbomb-bombs-1)];}
 function callChance(hand,leading){const x=callFeatures(hand,leading);return 1/(1+Math.exp(-x.reduce((a,v,i)=>a+v*CALLW[i],0)));}
 // Playout estimate for one specific hand: call it, play the hand out k times against random opponents (Sharp bots everywhere).
+// The calling estimates play the hand out against Sharp opponents. Expert (and a strong human) stops a caller more often:
+// in bot games vs two Experts the true chance ran ~0.6 logits below the estimate. Shift per strong opponent.
+function oppShift(G,p){let s=0;for(let q=0;q<G.n;q++)if(q!==p&&(G.levels[q]==='expert'||G.levels[q]==='human'))s+=TUNE.xCallShift;return s;}
+function adjCallP(G,p,x,k){const sh=oppShift(G,p)*(k??1);if(!sh)return x;x=Math.min(0.999,Math.max(0.001,x));return 1/(1+Math.exp(-(Math.log(x/(1-x))+sh)));}
 function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id)),unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
-  const S={n:0,first:0,wc:0,wn:0,ga:false};S.step=k=>{for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
+  const S={n:0,first:0,wc:0,wn:0,ga:false,wcF:0,wnF:0,wcN:0,wnN:0};S.step=k=>{for(let it=0;it<k;it++){const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
     let o=0;const H=cloneG(base);H.hands=base.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});
     // an opponent who called holds a strong hand: re-deal until their starting hand is one worth calling
     for(let q=0;q<G.n;q++)if(q!==p&&G.called[q]){const played=G.log.filter(e=>e.t==='play'&&e.p===q).flatMap(e=>e.cards),led=G.log.find(e=>e.t==='play');
@@ -276,8 +280,8 @@ function callSim(G,p){const base=cloneG(G),mine=new Set(G.hands[p].map(c=>c.id))
     if(!H.called[p])doCall(H,p);let guard=0;while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call&&q!==p)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
     S.n++;if(H.result&&H.result.first===p)S.first++;
     // chance to win the game after this hand, with the call and without it (same playout, the call's ±stake taken out)
-    if(H.result&&gameOn(G)){const fin=G.scores.map((x,q)=>x+H.result.rows[q].total);S.wc+=winP(fin,p,G.target);
-      const nc=fin.slice();nc[p]-=H.result.rows[p].call||0;S.wn+=winP(nc,p,G.target);S.ga=true;}}};return S;}
+    if(H.result&&gameOn(G)){const fin=G.scores.map((x,q)=>x+H.result.rows[q].total);const a=winP(fin,p,G.target);S.wc+=a;
+      const nc=fin.slice();nc[p]-=H.result.rows[p].call||0;const b=winP(nc,p,G.target);S.wn+=b;S.ga=true;if(H.result.first===p){S.wcF+=a;S.wnF+=b;}else{S.wcN+=a;S.wnN+=b;}}}};return S;}
 
 // ---- bot decisions ----
 function minOppCards(G,p){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));return m;}
@@ -313,7 +317,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={xCallShift:-0.3,xCallK:0.4,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -428,7 +432,7 @@ function botCall(G,p,level){
   if(top>=tg-250&&G.scores[p]<top-150)thr+=TUNE.callBehind;   // far behind late: gamble
   if(G.scores[p]>=tg-250&&G.scores[p]>top)thr-=TUNE.callAhead; // ahead late: protect the lead
   if(TUNE.evalCall){
-    const p0=TUNE.callModel===2?callChance(G.hands[p],leading):heCallP(heScore(pl,leading).sc);const cw=G.callWin??50,cl=G.callLose??50;let need=cl/(cw+cl)+(TUNE.callP-0.5)+(level==='medium'?0.05:0); // break-even follows the stakes
+    const p0=adjCallP(G,p,TUNE.callModel===2?callChance(G.hands[p],leading):heCallP(heScore(pl,leading).sc),TUNE.xCallK); /* the quick model is already flatter at the top, so a smaller shift */const cw=G.callWin??50,cl=G.callLose??50;let need=cl/(cw+cl)+(TUNE.callP-0.5)+(level==='medium'?0.05:0); // break-even follows the stakes
     if(top>=tg-250&&G.scores[p]<top-150)need-=0.08;   // far behind late: gamble
     if(G.scores[p]>=tg-250&&G.scores[p]>top)need+=0.05; // ahead late: protect the lead
     const callers=G.called.filter((c,q)=>c&&q!==p).length; // someone already called: they hold a strong hand
@@ -614,6 +618,6 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};

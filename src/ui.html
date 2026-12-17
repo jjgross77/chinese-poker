@@ -613,7 +613,7 @@ function render(){
       '<details><summary>Details</summary>Points outlook ranks the hand by the points it tends to score. Calling only pays if you go out <i>first</i>, a harder test: a hand with plenty of controls can score well without being favoured to win the race.<br>'+e.plays+' plays · controls '+e.ctl.toFixed(1)+' vs low plays '+e.low+(e.leading?' · you lead (+0.8)':'')+' · point cards '+e.pts+(e.bp?' ('+e.bp+' in bombs)':'')+' ('+(e.padj>=0?'+':'')+e.padj.toFixed(1)+') · score '+e.sc.toFixed(1)+
       '<br>Controls (plays that usually win the trick): '+esc(e.C.join(' · ')||'none')+'<br>Low plays (usually lose the lead): '+esc(e.L.join(' · ')||'none')+
       '<br>Call estimate: '+(G.callSimRes&&G.callSimRes.n?G.callSimRes.n+' playouts of this hand with you calling':'quick estimate from the hand')+
-      ' · break-even is 50% · now '+makePlan(G.hands[0]).length+' plays left</details>');}
+      (oppShift(G,0)?' · lowered for Expert opponents, who stop a caller more often than the Sharp bots in the playouts':'')+' · break-even is 50% · now '+makePlan(G.hands[0]).length+' plays left</details>');}
   }catch(err){console.error(err);hv.hidden=true;}
   fitTrick();if(!(drag&&drag.moved))layoutHand();renderLog();saveGame();}
 // phones: squeeze the overlap of big plays so the trick never runs off the screen
@@ -639,7 +639,7 @@ function flyIn(p){
 // ...and re-run it from the current position once it's your turn, if anyone has played since it started
 let simLive=null;function needCallSim(){return G.callSimHand!==G.handNo||(G.callSimCalls!==G.called.filter(Boolean).length&&G.turn===0)||(G.turn===0&&G.callSimAt!==G.log.length)||(!(G.callSimRes&&G.callSimRes.done)&&!(simLive&&simLive.G===G&&simLive.h===G.handNo));}
 function startCallSim(){const G0=G,hand0=G.handNo;G.callSimHand=hand0;G.callSimCalls=G.called.filter(Boolean).length;G.callSimAt=G.log.length;G.callSimRes={n:0,first:0};const X=callSim(G,0),t0=performance.now();simLive={G:G0,h:hand0};
-  const at=G.log.length,go=()=>{if(G!==G0||G.handNo!==hand0||(G.turn===0&&G.log.length!==at)){if(simLive&&simLive.G===G0)simLive=null;return;}X.step(3);G.callSimRes={n:X.n,first:X.first,ga:X.ga,wc:X.wc,wn:X.wn};
+  const at=G.log.length,go=()=>{if(G!==G0||G.handNo!==hand0||(G.turn===0&&G.log.length!==at)){if(simLive&&simLive.G===G0)simLive=null;return;}X.step(3);G.callSimRes={n:X.n,first:X.first,ga:X.ga,wc:X.wc,wn:X.wn,wcF:X.wcF,wnF:X.wnF,wcN:X.wcN,wnN:X.wnN};
     if(X.n<200&&performance.now()-t0<6000)setTimeout(go,15);else{G.callSimRes.done=true;simLive=null;render();}};setTimeout(go,30);}
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 function pileOpen(cs){return '<div class="pile'+(cs.length>6?' ov':'')+'">';}
@@ -673,11 +673,14 @@ function callBit(){const r=G.callSimHand===G.handNo?G.callSimRes:null;if(r&&!r.d
   const v=callVerdict(p);
   return '<span class="rec '+v.cls+'">'+v.word+'</span> <span class="lbl">'+p+'% to go out first'+(v.d!==null?' · '+(v.d>=0?'+':'')+v.d.toFixed(1)+'% to win the game':'')+'</span>';}
 // with the game score in play, judge the call by what it does to your chance of winning the game (from the same playouts)
-function callGame(){const r=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;return r&&r.ga?100*(r.wc-r.wn)/r.n:null;}
+function callGame(){const r=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;if(!(r&&r.ga))return null;
+  // re-weight the playouts by the chance adjusted for the opponents' strength (the playouts use Sharp opponents)
+  const nF=r.first,nN=r.n-r.first;if(!nF||!nN||r.wcF===undefined)return 100*(r.wc-r.wn)/r.n;const pf=adjCallP(G,0,r.first/r.n);
+  return 100*(pf*(r.wcF-r.wnF)/nF+(1-pf)*(r.wcN-r.wnN)/nN);}
 function callVerdict(p){const d=callGame();if(d===null)return p>=53?{cls:'y',word:'Yes',d}:p>=50?{cls:'c',word:'Close',d}:{cls:'n',word:'No',d};
   return d>=0.3?{cls:'y',word:'Yes',d}:d>=-0.3?{cls:'c',word:'Close',d}:{cls:'n',word:'No',d};}
 function callPct(ev){const sim=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;const callers=G.called.filter((c,q)=>c&&q!==0).length; // an opponent's call means a strong hand (the playouts already allow for it)
-  return Math.round(Math.max(0,sim?sim.first/sim.n:ev.call-TUNE.vsCall*callers)*100);}
+  return Math.round(Math.max(0,sim?adjCallP(G,0,sim.first/sim.n):adjCallP(G,0,ev.call)-TUNE.vsCall*callers)*100);}
 function callAdvice(ev){const sim=G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;const p=callPct(ev),v=callVerdict(p);
   if(v.d!==null)return (v.word==='Yes'?'worth calling':v.word==='Close'?'a close call':'not worth calling')+' (~'+p+'% to go out first if you call; '+(v.d>=0?'+':'')+v.d.toFixed(1)+'% chance to win the game, from '+sim.n+' playouts)';
   return p>=53?'worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':p>=50?'a small edge if you call (~'+p+'%'+(sim?', from '+sim.n+' playouts':', quick estimate')+')':'not worth calling (~'+p+'% to go out first if you call'+(sim?', from '+sim.n+' playouts':', quick estimate')+')';}
