@@ -252,6 +252,8 @@ function heScore(pl,leading){let ctl=0,low=0;for(const x of pl){const rt=HE.R[he
 // Point cards add value beyond the hand's structure (fitted on 1,900 hands replayed 30-60 times each):
 // about 0.11 points of expected score per point held loose, and 0.24 per point inside a bomb of 5s, 10s or Ks
 // (a point bomb usually wins its own trick). Returned in heScore units (7.45 points of score per unit).
+// Points-outlook correction by number of 2s held (points, from 36,000 Sharp-vs-Sharp seat-hands; the plan undervalues many 2s)
+const TW2=[-4.3,-3.3,3.1,-3.6,8.2,19.0,37.6];
 const PT0=6.302,PTQ=[-3.429, -2.839, -2.603, -2.334, -2.122, -2.001, -1.91, -1.832, -1.756, -1.677, -1.604, -1.516, -1.42, -1.319, -1.222, -1.15, -1.086, -1.037, -0.992, -0.946, -0.906, -0.859, -0.829, -0.785, -0.75, -0.71, -0.671, -0.623, -0.57, -0.522, -0.473, -0.417, -0.358, -0.302, -0.247, -0.2, -0.157, -0.119, -0.083, -0.05, -0.019, 0.009, 0.036, 0.061, 0.094, 0.125, 0.152, 0.18, 0.214, 0.242, 0.274, 0.31, 0.345, 0.384, 0.431, 0.477, 0.529, 0.58, 0.632, 0.684, 0.733, 0.782, 0.82, 0.858, 0.894, 0.93, 0.958, 0.988, 1.017, 1.046, 1.08, 1.111, 1.145, 1.179, 1.218, 1.255, 1.302, 1.35, 1.405, 1.467, 1.529, 1.598, 1.668, 1.735, 1.801, 1.854, 1.903, 1.954, 2.004, 2.063, 2.122, 2.194, 2.279, 2.383, 2.515, 2.655, 2.792, 2.932, 3.11, 3.429, 4.041];
 function ptAdj(hand,pl){const pv=r=>r===2?5:(r===7||r===10)?10:0;let all=0,bp=0;for(const c of hand)all+=pv(c.r);for(const x of pl)if(x.type==='bomb')bp+=pv(x.top)*x.m;
   return {all,bp,adj:(0.107*(all-bp)+0.241*bp-PT0)/7.45};}
@@ -317,7 +319,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -444,7 +446,7 @@ function botCall(G,p,level){
   if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
   return pl.cost-lead<thr;}
 function goOutNow(G,p){if(!TUNE.goOutN)return null;const h=G.hands[p],minO=Math.min(...[0,1,2].filter(q=>q!==p&&!G.out[q]).map(q=>G.hands[q].length));
-  if(minO>TUNE.goOutN)return null;const k=classify(h);return k&&(!G.trick.top||beats(k,G.trick.top))&&!(G.need3D&&!h.some(c=>c.r===0&&c.s===3))?h.slice():null;}
+  if(minO>TUNE.goOutN&&!(G.trick.top&&G.trick.points>=TUNE.goOutPts))return null;const k=classify(h);return k&&(!G.trick.top||beats(k,G.trick.top))&&!(G.need3D&&!h.some(c=>c.r===0&&c.s===3))?h.slice():null;}
 function botAct(G,p){const lv=G.levels[p];
   const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
   // go out now when it's possible and an opponent is getting close (10 cards or fewer): waiting for more points risks the finish
@@ -537,6 +539,7 @@ function expertSearch0(G,p,only){
     // near-ties go to Sharp's choice: playouts can't tell them apart, and Sharp's habits break ties sensibly
     const si=si0,tie=si>=0&&bv-val(si)<Math.max(TUNE.xTie,TUNE.xSE*S.se(bi)),pick=tie?si:bi;
     // close-call mixing (bots only): when another option is within a few points, sometimes play it, so the bot is harder to read
+    if(mix&&cands[pick]&&cands[pick].length===G.hands[p].length)mix=false; // never mix away from going out
     if(mix&&TUNE.xMixP&&Math.random()<TUNE.xMixP){const alt=cands.map((c,i)=>i).filter(i=>i!==pick&&((TUNE.xMix>0&&bv-val(i)<=TUNE.xMix)||(tie&&i===bi)));
       if(alt.length)return cands[alt[Math.floor(Math.random()*alt.length)]];} /* own random stream, so paired tests stay paired */
     return cands[pick];};
@@ -628,6 +631,6 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={TW2,HE,heKind,botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};

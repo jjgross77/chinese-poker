@@ -666,7 +666,7 @@ function heName(x){const r=k=>RN[k],rep=(k,m)=>Array(m).fill(r(k)).join('');
     case 'fullhouses':{const a=[];for(let k=x.lo;k<=x.top;k++)a.push(rep(k,3));return a.join(' ')+' + '+x.pairsR.map(k=>rep(k,2)).join(' ');}}return '';}
 function handEval(hand,leading){const pl=makePlan(hand);let ctl=0,low=0;const C=[],L=[];
   for(const x of pl){const rt=HE.R[heKind(x)]||[.5,.5];if(rt[1]>=0.6){ctl+=rt[1];C.push(heName(x));}if(rt[0]<0.4){low++;L.push(heName(x));}}
-  const pa=ptAdj(hand,pl),sc=ctl-low+(leading?0.8:0)+pa.adj;let i=0;while(i<PTQ.length&&PTQ[i]<=sc)i++;
+  const pa=ptAdj(hand,pl),n2=hand.filter(c=>c.r===12).length,sc=ctl-low+(leading?0.8:0)+pa.adj+TW2[Math.min(6,n2)]/7.45;let i=0;while(i<PTQ.length&&PTQ[i]<=sc)i++;
   const top=Math.max(1,101-i),p=callChance(hand,leading);
   return {plays:pl.length,ctl,low,sc,top,call:p,C,L,leading,pts:pa.all,bp:pa.bp,padj:pa.adj};}
 function hintKey(){return G.turn+':'+G.log.length;}
