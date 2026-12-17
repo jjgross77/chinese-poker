@@ -1,4 +1,4 @@
-# Chinese Poker
+# Handover
 
 A 3-player climbing card game (a Big Two variant) we play as a family, with bot opponents.
 
@@ -11,7 +11,7 @@ A 3-player climbing card game (a Big Two variant) we play as a family, with bot 
 - `build.py` — rebuilds `index.html` after editing `src/`: `python3 build.py`
 - `tools/` — Node scripts for bot experiments (`sim.js`, `match.js` for A/B games, `paired.js` for same-deal comparisons)
 - `tools/leverage.js` — decision-point testing: wherever a setting would change a bot's choice, replays that exact position many times with each choice (best for rare, high-leverage decisions)
-- `tools/review.js` — replays a downloaded hand history (Records → Download hand history) and checks each of your decisions against the Expert bot: `node tools/review.js chinese-poker-history.json`
+- `tools/review.js` — replays a downloaded hand history (Records → Download hand history) and checks each of your decisions against the Expert bot: `node tools/review.js handover-history.json`
 
 The full rules are in the game's Rules screen.
 

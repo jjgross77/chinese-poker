@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chinese Poker</title>
+<title>Handover</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Roboto+Slab:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -305,7 +305,7 @@ button.sm{padding:0 12px;font-weight:400}
 <section class="home" id="home" aria-label="Main menu">
   <div class="hcard">
     <div class="hsuits" aria-hidden="true"><span>♠</span><span class="r">♥</span><span class="g">♣</span><span class="b">♦</span></div>
-    <h1>Chinese Poker</h1>
+    <h1>Handover</h1>
     <p class="htag">A shedding game for three, with a deck and a half. Go out first, keep your Kings and 10s.</p>
     <div class="hbtns">
       <button id="hCont" class="go" hidden>Continue game<small id="hContSub"></small></button>
@@ -317,7 +317,7 @@ button.sm{padding:0 12px;font-weight:400}
   </div>
 </section>
   <header class="top">
-    <h1>Chinese Poker</h1>
+    <h1>Handover</h1>
     <div class="scores" id="scores"></div>
     <span class="hno" id="hno"></span>
     <button id="bMenu" class="menubtn" aria-label="Menu" aria-expanded="false">☰</button><div class="menu" id="menu"><button id="bHome">Main menu</button><button id="bLog" class="logbtn">Log</button><button id="bRules">Rules</button><button id="bSet">Settings</button><button id="bRec">Records</button></div>
@@ -820,7 +820,7 @@ function histSummary(){const H=loadHist().hands;if(!H.length)return '';const L={
     '<p class="note">You went out first in '+Math.round(100*you.first/you.n)+'% of hands and last in '+Math.round(100*you.last/you.n)+'% (a third each would be average).</p>';}
 // On the Claude page, files go through its save capability; elsewhere (GitHub Pages, the standalone file) a normal download link works.
 let DL=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});
-function downloadHist(){const H=loadHist(),name='chinese-poker-history-'+new Date().toISOString().slice(0,10)+'.json';
+function downloadHist(){const H=loadHist(),name='handover-history-'+new Date().toISOString().slice(0,10)+'.json';
   if(DL){DL.save({filename:name,data:JSON.stringify(H)}).then(()=>toast('Saved '+name)).catch(()=>toast('Download cancelled'));return;}
   const b=new Blob([JSON.stringify(H)],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
