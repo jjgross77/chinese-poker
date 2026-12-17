@@ -1254,6 +1254,9 @@ function fitTrick(){const c=$('center');if(!c)return;const nu=narrowUI();
   rows.forEach(r=>{const lab=r.closest('.pg').querySelector(':scope>span'),lw=lab?lab.offsetWidth+6:0;fitRow(r,W*.5-lw);});
   if(pile){const prevW=hasPrev?c.querySelector('.trick > .prev').offsetWidth+12:0;fitRow(pile,W-prevW);}}
 addEventListener('resize',()=>{try{fitTrick();}catch(_){}});
+// bombs left to right from weakest to strongest: more cards wins; at equal size N-of-a-kind beats a straight flush; then rank
+function bombStr(g){const cs=g.cards,kind=cs.every(c=>c.r===cs[0].r);return cs.length*100+(kind?50:0)+Math.max(...cs.map(c=>c.r));}
+function sortBombs(gs){return gs.sort((a,b)=>bombStr(a)-bombStr(b));}
 function saveGame(){if(!G)return;try{localStorage.setItem('cpGame',JSON.stringify({v:1,G}));}catch(e){}
   if(G.result&&(G.phase==='handover'||G.phase==='over'))recordHand();}
 function flyIn(p){
@@ -1319,7 +1322,7 @@ function findBombs(hand){
   G.ubombs.forEach((ids,i)=>{const cs=ids.map(id=>byId[id]),cb=classify(cs);
     const label=cb.type==='sflush'?RN[cb.top-cb.size+1]+'–'+RN[cb.top]+' '+SUIT[cb.suit]+' flush':['','','','','Four','Five','Six'][cb.size]+' '+RN[cb.top]+'s';
     groups.push({key:'u'+i,label,cards:sortCards(cs.slice())});cs.forEach(c=>used.add(c.id));});
-  if(G.arranged)return {groups,used,alts:[]}; // after Arrange, only the plan's bombs
+  if(G.arranged)return {groups:sortBombs(groups),used,alts:[]}; // after Arrange, only the plan's bombs
   // cards you grouped yourself (e.g. one of five 9s put into a straight) stay where you put them
   G.ugroups=(G.ugroups||[]).map(g=>g.filter(id=>byId[id])).filter(g=>g.length>1);const ug=new Set(G.ugroups.flat());
   const b=byRank(hand.filter(c=>!used.has(c.id)&&!ug.has(c.id)));
@@ -1338,7 +1341,7 @@ function findBombs(hand){
   for(const k of br){if(k[0]!=='k')continue;const r=+k.slice(1);if(b[r].length<4)continue;
     const sf=groups.find(g=>g.key[0]==='f'&&g.cards.some(c=>c.r===r));
     if(sf)alts.push({now:sf.label.replace('flush','straight flush'),alt:['','','','','Four','Five','Six'][b[r].length]+' '+RN[r]+'s',brk:[sf.key],unbrk:[k]});}
-  return {groups,used,alts};}
+  return {groups:sortBombs(groups),used,alts};}
 function layoutHand(){
   const el=$('hand'),W=el.clientWidth||600;
   if(!G.order0)G.order0=G.hands[0].map(c=>c.id);
