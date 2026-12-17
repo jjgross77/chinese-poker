@@ -772,7 +772,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={xCallShift:-0.3,xCallK:0.4,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -905,10 +905,10 @@ function botAct(G,p){const lv=G.levels[p];
   // go out now when it's possible and an opponent is getting close (10 cards or fewer): waiting for more points risks the finish
   if(lv==='sharp'||lv==='expert'){const go=goOutNow(G,p);if(go)return {call,cards:go};}
   // Medium: thinks like Sharp most of the time, but sometimes just makes the simple, obvious play
-  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);const b=S.best();
+  if(lv==='expert'){const S=expertSearch(G,p);S.step(TUNE.xDeals);const b=S.best(true);
     // the best of many noisy options looks better than it is: re-check it against Sharp's choice on fresh deals
     if(b===S.sharp||!TUNE.xConfirm)return {call,cards:b};
-    const C=expertSearch(G,p,{cands:[S.sharp,b],sharp:S.sharp});C.step(TUNE.xDeals);return {call,cards:C.best()};}
+    const C=expertSearch(G,p,{cands:[S.sharp,b],sharp:S.sharp});C.step(TUNE.xDeals);return {call,cards:C.best(true)};}
   const how=lv==='medium'?(RNG()<TUNE.medMix?'easy':'sharp'):lv;
   const cards=G.trick.top?botFollow(G,p,how):botLead(G,p,how);
   return {call,cards};}
@@ -982,9 +982,13 @@ function expertSearch0(G,p,only){
   // uncertainty of (option minus Sharp's choice), from the paired results
   S.se=i=>{const n=S.done;if(n<2||si0<0)return 99;const m=S.dsum[i]/n;return Math.sqrt(Math.max(0,S.dsq[i]/n-m*m)/n);};
   S.sharpIdx=si0;
-  S.best=()=>{if(cands.length<2)return cands.length?cands[0]:null;let bi=0,bv=-1e9;cands.forEach((c,i)=>{const v=S.tot[i]/Math.max(1,S.n[i]);if(v>bv){bv=v;bi=i;}});
+  S.best=mix=>{if(cands.length<2)return cands.length?cands[0]:null;let bi=0,bv=-1e9;const val=i=>S.tot[i]/Math.max(1,S.n[i]);cands.forEach((c,i)=>{const v=val(i);if(v>bv){bv=v;bi=i;}});
     // near-ties go to Sharp's choice: playouts can't tell them apart, and Sharp's habits break ties sensibly
-    const si=si0;if(si>=0&&bv-S.tot[si]/Math.max(1,S.n[si])<Math.max(TUNE.xTie,TUNE.xSE*S.se(bi)))return cands[si];return cands[bi];};
+    const si=si0,tie=si>=0&&bv-val(si)<Math.max(TUNE.xTie,TUNE.xSE*S.se(bi)),pick=tie?si:bi;
+    // close-call mixing (bots only): when another option is within a few points, sometimes play it, so the bot is harder to read
+    if(mix&&TUNE.xMixP&&Math.random()<TUNE.xMixP){const alt=cands.map((c,i)=>i).filter(i=>i!==pick&&((TUNE.xMix>0&&bv-val(i)<=TUNE.xMix)||(tie&&i===bi)));
+      if(alt.length)return cands[alt[Math.floor(Math.random()*alt.length)]];} /* own random stream, so paired tests stay paired */
+    return cands[pick];};
   return S;}
 // Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
 const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
@@ -1144,10 +1148,10 @@ function expertPick(G,p,budget,maxDeals,alive,done,later){
   const X=expertSearch(G,p,only),t0=performance.now();let C=null,t1=0;
   const go=()=>{if(!alive())return;
     if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
-      const b=X.best();if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
+      const b=X.best(p!==0);if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
       C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp});t1=performance.now();later(go);return;}
     C.step(1);if(C.done<maxDeals*2&&performance.now()-t1<budget*0.5){later(go);return;}
-    done({best:C.best(),X,C});};
+    done({best:C.best(p!==0),X,C});};
   later(go);}
 function finishBot(p,a){
   if(a.call)doCall(G,p);
