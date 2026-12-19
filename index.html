@@ -1347,7 +1347,7 @@ function findBombs(hand){
   const alts=[];
   for(const run of sfRuns(hand)){const key='f'+run.s+'-'+run.lo;if(groups.some(g=>g.key===key))continue;
     const clash=groups.filter(g=>g.key[0]==='k'&&+g.key.slice(1)>=run.lo&&+g.key.slice(1)<=run.hi).map(g=>g.key);
-    if(clash.length)alts.push({now:groups.filter(g=>clash.includes(g.key)).map(g=>g.label).join(' + '),alt:RN[run.lo]+'–'+RN[run.hi]+' '+SUIT[run.s]+' straight flush',brk:clash,unbrk:[]});}
+    if(clash.length)alts.push({now:groups.filter(g=>clash.includes(g.key)).map(g=>g.label).join(' + '),alt:RN[run.lo]+'–'+RN[run.hi]+' '+SUIT[run.s]+' straight flush',brk:clash,unbrk:['f'+run.s+'-'+run.lo]});}
   for(const k of br){if(k[0]!=='k')continue;const r=+k.slice(1);if(b[r].length<4)continue;
     const sf=groups.find(g=>g.key[0]==='f'&&g.cards.some(c=>c.r===r));
     if(sf)alts.push({now:sf.label.replace('flush','straight flush'),alt:['','','','','Four','Five','Six'][b[r].length]+' '+RN[r]+'s',brk:[sf.key],unbrk:[k]});}
