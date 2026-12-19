@@ -230,9 +230,9 @@ function threat(G,p,combo){ // estimate how likely combo holds, from the cards p
     const t=combo.type,n=combo.size;
     if(t==='single'||t==='pair'||t==='triple'){for(let r=combo.top+1;r<13;r++)if(u[r]>=n)k+= u[r]>=n+1?1:0.7;}
     else if(t==='pairs'||t==='triples'||t==='straight'){const m=t==='pairs'?2:t==='triples'?3:1,L=n/m;
-      for(let hi=combo.top+1;hi<=11;hi++){const s=hi-L+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<m){ok=false;break;}if(ok)k+=0.6;}}
+      for(let hi=combo.top+1;hi<=11;hi++){const s=hi-L+1;if(s<0)continue;let ok=true,ph=1;for(let r=s;r<=hi;r++){if(u[r]<m){ok=false;break;}if(TUNE.chainHold&&m>1)ph*=holdP(u[r],m);}if(ok)k+=TUNE.chainHold&&m>1?Math.min(0.6,ph):0.6;}}
     else if(t==='fullhouse'){for(let tr=combo.top+1;tr<13;tr++)if(u[tr]>=3)k+=0.6;}
-    else if(t==='fullhouses'){for(let hi=combo.top+1;hi<=11;hi++){const s=hi-combo.k+1;if(s<0)continue;let ok=true;for(let r=s;r<=hi;r++)if(u[r]<3)ok=false;if(ok)k+=0.5;}}}
+    else if(t==='fullhouses'){for(let hi=combo.top+1;hi<=11;hi++){const s=hi-combo.k+1;if(s<0)continue;let ok=true,ph=1;for(let r=s;r<=hi;r++){if(u[r]<3)ok=false;else if(TUNE.chainHold)ph*=holdP(u[r],3);}if(ok)k+=TUNE.chainHold?Math.min(0.5,ph):0.5;}}} // one opponent must hold every rank of the chain
   if(TUNE.infer&&k>0&&oppIds.every(q=>floor(q)<=combo.top))k*=0.4;
   let bomb=false;
   if(maxOpp>=4){for(let r=0;r<13;r++)if(u[r]>=4&&beats({type:'bomb',top:r,size:u[r],bomb:true},combo)){bomb=true;break;}
@@ -301,6 +301,9 @@ function botLead(G,p,level){
   const boss=plays.filter(x=>x.th.wp>0.97),weak=plays.filter(x=>x.th.wp<=0.97&&!x.combo.bomb);
   if(!force&&boss.length&&weak.length<=1&&plays.length>1){
     boss.sort((a,b)=>a.combo.bomb-b.combo.bomb||b.cards.length-a.cards.length);return boss[0].cards;}
+  // two plays left besides bombs: the last one goes out whether or not it could be beaten, so lead the safer one first
+  const nonB=plays.filter(x=>!x.combo.bomb);
+  if(TUNE.last2&&!force&&nonB.length===2&&nonB[0].th.wp!==nonB[1].th.wp)return (nonB[0].th.wp>nonB[1].th.wp?nonB[0]:nonB[1]).cards;
   let best=null,bs=1e9;
   for(const x of plays){const c=x.combo;
     let s=c.top/12-W.lSize*(c.size-1)+ptsOf(x.cards)*W.lPts;
@@ -319,7 +322,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
