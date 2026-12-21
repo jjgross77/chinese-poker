@@ -1602,7 +1602,7 @@ function alignToMine(cards){const cb=classify(cards);if(!cb||cb.type==='sflush')
     for(const r in need)ch.push(...hand.filter(c=>c.r===+r).sort((x,y)=>(inB.has(x.id)-inB.has(y.id))||Math.abs(pos[x.id]-pos[a.id])-Math.abs(pos[y.id]-pos[a.id])).slice(0,need[r]));
     const c2=classify(ch);if(c2&&c2.type===cb.type&&cost(ch)<bs){bs=cost(ch);best=ch;}}
   return best;}
-const pname=c=>c?describe(classify(c)):'pass';
+const pname=c=>{if(!c)return 'pass';const k=classify(c);let t=describe(k);if(k&&k.type==='fullhouse'){const p=c.find(x=>c.filter(y=>y.r===x.r).length===2);if(p)t+=' with '+RN[p.r]+'s';}return t;}; // kicker shown so two full houses of the same rank can be told apart
 const psig=c=>c?playSig(c):'pass';
 function selectPlay(c){const h=c?alignToMine(c):null;sel.clear();if(h)for(const x of h)sel.add(x.id);return h;}
 let hintRun=0,hintPend=null;
