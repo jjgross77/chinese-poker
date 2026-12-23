@@ -136,6 +136,7 @@ button.blabel{display:inline-flex;align-items:center;gap:4px;overflow:hidden}but
 .table{grid-column:1;grid-row:2}
 .center{overflow:auto;align-content:start;padding-top:4px}
 .trick{display:grid;place-items:center;gap:8px;min-height:120px;align-content:center}
+.prev .more{display:none}
 .prev{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;opacity:.85}
 .prev .won{padding-left:0}.prev .won .card{margin-left:3px}.prev .won.ov{padding-left:18px}.prev .won.ov .card{margin-left:-18px}
 .pg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
@@ -263,7 +264,9 @@ button.sm{padding:0 12px;font-weight:400}
   .center .prev{grid-area:p;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:4px;justify-self:start;align-self:safe center}
   .center .prev .pg{font-size:11px}.center .prev .pg>span{min-width:42px;text-align:left}.center .prev .tiny{--cw:24px}.center .prev .won,.center .prev .won.ov{padding-left:0;display:flex}.center .prev .won .card{margin-left:0}.center .prev .won .card+.card{margin-left:-11px}
   .trick:has(.prev)>:not(.prev):not(.pile):not(.ctitle){grid-column:1/-1}
-  .center .prev .pg:nth-last-child(n+4){display:none}
+  .center .prev:not(.all) .pg:nth-last-child(n+4){display:none}
+  .trick:has(.prev.all){grid-template-rows:auto 1fr}.trick:has(.prev.all)>.pile,.trick:has(.prev.all)>.ctitle{align-self:start}
+  .center .prev .more{display:block;position:relative;min-height:0;padding:2px 10px;margin:0;font-size:12px;border-radius:999px;box-shadow:none}.center .prev .more::after{content:'';position:absolute;inset:-9px -12px}
   .center .prev .wstack{display:flex;flex-direction:column;gap:2px}
   /* the play to beat stays on one row: cards overlap more as the play gets longer */
   .center .pile,.center .pile.ov{flex-wrap:nowrap;gap:0;padding-left:0}.center .pile .card,.center .pile.ov .card{margin-left:0}.center .pile .card+.card{margin-left:4px}
@@ -651,9 +654,12 @@ const narrowUI=()=>matchMedia('(max-width:640px),(max-height:500px)').matches;
 function countTxt(n){return n>10?(narrowUI()?'11+ cards':'More than 10 cards'):n>5?'<span class="midchip">6–10 cards</span>':n?'<b>'+n+'</b> card'+(n>1?'s':'')+' left':'No cards';}
 const wonOpen=new Set();
 function wonRow(p){const cs=G.capCards[p];return cs.length?'<div class="won wrow">'+sortCards(cs.slice()).map(c=>cardHTML(c,'tiny')).join('')+'</div>':'';}
+let prevOpen=null;
 function earlier(plays,skip){if(!plays||plays.length<=skip)return '';const prev=plays.slice(0,-skip),nu=narrowUI();
   const row=(cs,ov)=>'<div class="won'+(ov?' ov':'')+'">'+cs.map(c=>cardHTML(c,nu?'tiny':'mini')).join('')+'</div>';
-  return '<div class="prev">'+prev.map(x=>{const n=x.cards.length,k=Math.ceil(n/2);return '<div class="pg"><span>'+esc(nm(x.p))+'</span>'+(nu&&n>8?'<div class="wstack">'+row(x.cards.slice(0,k),1)+row(x.cards.slice(k),1)+'</div>':row(x.cards,n>4))+'</div>';}).join('')+'</div>';}
+  // phones show the latest 3 earlier plays; a button opens the rest for this trick only
+  const id=plays[0].cards[0].id,hid=nu?prev.length-3:0,all=hid>0&&prevOpen===id;
+  return '<div class="prev'+(all?' all':'')+'">'+(hid>0?'<button class="more sm" data-id="'+id+'" aria-expanded="'+all+'">'+(all?'Show fewer':'+'+hid+' earlier')+'</button>':'')+prev.map(x=>{const n=x.cards.length,k=Math.ceil(n/2);return '<div class="pg"><span>'+esc(nm(x.p))+'</span>'+(nu&&n>8?'<div class="wstack">'+row(x.cards.slice(0,k),1)+row(x.cards.slice(k),1)+'</div>':row(x.cards,n>4))+'</div>';}).join('')+'</div>';}
 
 function lastCards(p){const a=(flash||G.trick).acts[p];return a&&a.cards?a.cards:[];}
 // Practice-mode hand evaluation: controls (plays that usually win when played on top) vs low plays
@@ -984,6 +990,7 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
     let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· '+(GAx?'+'+Math.max(0.1,(wp(C,1)-wp(C,0))*100).toFixed(1)+'% chance to win the game vs ':'about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than ')+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
     hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
+$('center').addEventListener('click',e=>{const b=e.target.closest('.more');if(b){prevOpen=prevOpen===+b.dataset.id?null:+b.dataset.id;render();$('center').scrollTop=0;}});
 $('mywonT').addEventListener('click',()=>$('mywonT').classList.toggle('open'));
 document.addEventListener('click',e=>{const t=$('mywonT');if(t.classList.contains('open')&&!t.contains(e.target))t.classList.remove('open');},true);
 $('hintline').addEventListener('click',e=>{if(e.target.id==='hlx'){G.hintUI=null;render();return;}if(e.target.id==='huse'&&G.hintBest!==undefined){selectPlay(G.hintBest);const hu=G.hintUI;if(hu)hu.html=hu.html.replace(/<button class="use".*?<\/button>/,'');render();}});

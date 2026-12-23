@@ -322,7 +322,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={xBomb:false,xBombW:[1.57,3.58,3.5],xBombP:0.64,xBombPts:40,xBombK:16,cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -468,7 +468,7 @@ function botAct(G,p){const lv=G.levels[p];
 function cloneG(G){const t=G.trick;
   return Object.assign({},G,{hands:G.hands.map(h=>h.slice()),playedIds:Object.assign({},G.playedIds),captured:G.captured.slice(),
     capCards:G.capCards.map(x=>x.slice()),out:G.out.slice(),outOrder:G.outOrder.slice(),called:G.called.slice(),hasPlayed:G.hasPlayed.slice(),
-    hasPassed:(G.hasPassed||[]).slice(),scores:G.scores.slice(),log:[],passLog:(G.passLog||[]).slice(),history:[],memory:'perfect',
+    hasPassed:(G.hasPassed||[]).slice(),scores:G.scores.slice(),log:[],passLog:(G.passLog||[]).slice(),bigPass:null,pl:null,history:[],memory:'perfect',
     levels:G.levels.map(()=>'sharp'),trick:Object.assign({},t,{acts:t.acts.slice(),cards:t.cards.slice(),plays:(t.plays||[]).slice()})});}
 function expertCands(G,p){
   const hand=G.hands[p],out=[],seen=new Set();
@@ -515,6 +515,21 @@ function coherentHand(pool,n){const T=COH[n];if(!T)return null;let r=RNG(),k=1;f
     for(const rk in byR){const a=byR[rk];for(let i=a.length-1;i>0;i--){const j2=Math.floor(RNG()*(i+1));[a[i],a[j2]]=[a[j2],a[i]];}}
     const hand=[];for(const pl of parts)for(const [rk,cnt] of pl)for(let i=0;i<cnt;i++)hand.push(byR[rk].pop());return hand;}
   return null;}
+// Bomb reading: players keep their bombs while they shed loose cards, and rarely pass a big trick they could bomb.
+// Draw several guesses and pick one in proportion to how well it fits both habits (weights fitted on Jonathan's games vs Expert).
+const bombKey=k=>k.bomb?k.size*100+(k.type==='bomb'?50:0)+k.top:-1;
+function bombStats(h){const c=new Array(13).fill(0),su=[0,0,0,0];let n=0,b=-1;for(const x of h){c[x.r]++;su[x.s]|=1<<x.r;}
+  for(let r=0;r<13;r++)if(c[r]>=4){n++;b=Math.max(b,c[r]*100+50+r);}
+  for(let q=0;q<4;q++){let run=0;for(let r=0;r<12;r++){run=su[q]>>r&1?run+1:0;if(run===5)n++;if(run>=5)b=Math.max(b,run*100+r);}}
+  return {n,best:b};}
+function guessW(G,p,g){let w=1;for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const m=g[q].length;
+    const f=TUNE.xBombW[m>=18?0:m>=11?1:2];w*=Math.pow(f,bombStats(g[q]).n);
+    for(const e of G.bigPass||[])if(e.p===q&&bombStats(g[q].concat(G.pl[q].slice(e.k))).best>e.top)w*=TUNE.xBombP;}
+  return w;}
+function readGuess(G,p,u){if(!TUNE.xBomb)return guessHands(G,p,u);const gs=[],ws=[];let t=0;
+  for(let k=0;k<TUNE.xBombK;k++){const v=u.slice();for(let i=v.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[v[i],v[j]]=[v[j],v[i]];}
+    const g=guessHands(G,p,v),w=guessW(G,p,g);gs.push(g);ws.push(w);t+=w;}
+  let r=RNG()*t;for(let k=0;k<gs.length;k++){r-=ws[k];if(r<0)return gs[k];}return gs[gs.length-1];}
 // Expert's guess at everyone's hands from the shuffled unseen cards u: an opponent with TUNE.xCoh or fewer cards gets a coherent hand
 function guessHands(G,p,u){
   if(TUNE.xCoh){const small=[0,1,2].filter(q=>q!==p&&!G.out[q]&&G.hands[q].length>1&&G.hands[q].length<=TUNE.xCoh);
@@ -522,14 +537,14 @@ function guessHands(G,p,u){
       if(h){const ids=new Set(h.map(c=>c.id)),rest=u.filter(c=>!ids.has(c.id));let o=0;
         return G.hands.map((hh,q)=>{if(q===p)return hh.slice();if(q===q0)return h;const g=rest.slice(o,o+hh.length);o+=hh.length;return g;});}}}
   let o=0;return G.hands.map((h,q)=>{if(q===p)return h.slice();const g=u.slice(o,o+h.length);o+=h.length;return g;});}
-function expertSearch0(G,p,only){
+function expertSearch0(G,p,only){const G0=G;
   const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const GA=gameOn(G);const S={cands,sharp,GA,pts:cands.map(()=>0),wp:cands.map(()=>0),tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
   const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
   const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
   S.step=k=>{if(cands.length<2)return;
     for(let it=0;it<k;it++){ // one guessed deal, every candidate played out on it (same deal for all = fairer comparison)
       const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
-      const guess=guessHands(G,p,u);
+      const guess=readGuess(G0,p,u);
       cands.forEach((cs,ci)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());
         if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
         while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
@@ -588,7 +603,7 @@ function dealHand(G){
   G.deck=shuffle(makeDeck());G.hands=[];for(let i=0;i<G.n;i++)G.hands.push(sortCards(G.deck.slice(i*26,i*26+26)));
   G.deck=sortCards(G.deck.slice());
   G.playedIds={};G.captured=Array(G.n).fill(0);G.capCards=Array.from({length:G.n},()=>[]);G.out=Array(G.n).fill(false);G.outOrder=[];
-  G.passLog=[];G.called=Array(G.n).fill(false);G.hasPlayed=Array(G.n).fill(false);G.hasPassed=Array(G.n).fill(false);
+  G.bigPass=[];G.pl=Array.from({length:G.n},()=>[]);G.passLog=[];G.called=Array(G.n).fill(false);G.hasPlayed=Array(G.n).fill(false);G.hasPassed=Array(G.n).fill(false);
   G.handNo++;const d3=G.hands.findIndex(h=>h.some(is3D));
   G.turn=(G.handNo>1&&G.nextLead!=null)?G.nextLead:d3;G.need3D=G.rule3D&&G.turn===d3&&!(G.handNo>1&&G.nextLead!=null);G.firstLead=true;
   G.trick={top:null,last:-1,passes:0,points:0,acts:Array(G.n).fill(null),cards:[]};
@@ -605,6 +620,7 @@ function doPlay(G,p,cards){
   const L=legal(G,p,cards);if(!L.ok)throw new Error(L.why);
   const ids=new Set(cards.map(c=>c.id));
   G.hands[p]=G.hands[p].filter(c=>!ids.has(c.id));for(const c of cards)G.playedIds[c.id]=1;
+  if(G.pl)G.pl[p].push(...cards);
   G.firstLead=false;G.hasPlayed[p]=true;
   const t=G.trick;t.top=L.combo;t.last=p;t.passes=0;t.points+=ptsOf(cards);t.acts[p]={cards:sortCards(cards.slice()),combo:L.combo};t.cards.push(...cards);t.plays=(t.plays||[]).concat([{p,cards:sortCards(cards.slice()),d:describe(L.combo)}]);
   G.log.push({p,t:'play',cards:sortCards(cards.slice()),d:describe(L.combo)});
@@ -614,6 +630,7 @@ function doPlay(G,p,cards){
 function doPass(G,p){
   if(G.phase!=='play'||G.turn!==p||!G.trick.top)throw new Error('Cannot pass');
   const t=G.trick;t.passes++;if(G.hasPassed)G.hasPassed[p]=true;
+  if(G.bigPass&&t.points>=TUNE.xBombPts)G.bigPass.push({p,top:bombKey(t.top),k:G.pl[p].length});
   if(t.top&&!t.top.bomb)(G.passLog=G.passLog||[]).push({p,type:t.top.type,size:t.top.size,top:t.top.top});t.acts[p]={pass:true};G.log.push({p,t:'pass'});
   const active=G.out.filter(x=>!x).length,need=G.out[t.last]?active:active-1;
   if(t.passes>=need){const w=t.last;G.captured[w]+=t.points;G.capCards[w].push(...t.cards.filter(c=>ptsR(c.r)));
@@ -636,6 +653,6 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={TW2,HE,heKind,botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={bombStats,readGuess,TW2,HE,heKind,botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};
