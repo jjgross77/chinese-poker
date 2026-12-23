@@ -322,7 +322,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={xBomb:false,xBombW:[1.57,3.58,3.5],xBombP:0.64,xBombPts:40,xBombK:16,cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={waitCaller:1,waitPts:0,xCaller:false,xCallerMin:0.52,xCallerMiss:0.08,xBomb:false,xBombW:[1.57,3.58,3.5],xBombP:0.64,xBombPts:40,xBombK:16,cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -421,6 +421,7 @@ function botFollow(G,p,level){
     if(C.rival>=0&&G.trick.last===C.rival)v+=TUNE.block*wp;
     if(rp.length===1&&wp>0.9)v+=W.endB;
     if(G.called.some((c,q)=>c&&q!==p&&!G.out[q]))v+=0.15*wp;
+    if(TUNE.waitCaller&&x.combo.bomb&&rest.length&&table>=TUNE.waitPts){const nx=nextActive(G,p);if(nx!==G.trick.last&&nx!==p&&G.called[nx])v-=TUNE.waitCaller;} // a caller acts next: let them spend a bomb first
     if(TUNE.callerBlock&&G.called[G.trick.last]&&G.trick.last!==p&&!G.out[G.trick.last])v+=TUNE.callerBlock*wp; // stop a caller winning the lead
     if(TUNE.debug)console.log('   cand',x.cards.map(c=>RN[c.r]).join(''),'v',v.toFixed(3),'progress',progress.toFixed(3),'wp',wp.toFixed(2),'restCost',rp.cost.toFixed(2),'base',base.toFixed(2));
     if(TUNE.keep4&&hand.length>=4&&rest.length>=1&&rest.length<=3&&k4ok(G,p,rest.length))v-=TUNE.keep4*W.tempo*C.RM;
@@ -522,11 +523,13 @@ function bombStats(h){const c=new Array(13).fill(0),su=[0,0,0,0];let n=0,b=-1;fo
   for(let r=0;r<13;r++)if(c[r]>=4){n++;b=Math.max(b,c[r]*100+50+r);}
   for(let q=0;q<4;q++){let run=0;for(let r=0;r<12;r++){run=su[q]>>r&1?run+1:0;if(run===5)n++;if(run>=5)b=Math.max(b,run*100+r);}}
   return {n,best:b};}
-function guessW(G,p,g){let w=1;for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const m=g[q].length;
+function guessW(G,p,g){let w=1;const led=TUNE.xCaller&&G.log.find(e=>e.t==='play');for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const m=g[q].length;
+    if(TUNE.xCaller&&G.called[q]&&callChance(g[q].concat(G.pl[q]),led?led.p===q:G.turn===q)<TUNE.xCallerMin)w*=TUNE.xCallerMiss;
+    if(!TUNE.xBomb)continue;
     const f=TUNE.xBombW[m>=18?0:m>=11?1:2];w*=Math.pow(f,bombStats(g[q]).n);
     for(const e of G.bigPass||[])if(e.p===q&&bombStats(g[q].concat(G.pl[q].slice(e.k))).best>e.top)w*=TUNE.xBombP;}
   return w;}
-function readGuess(G,p,u){if(!TUNE.xBomb)return guessHands(G,p,u);const gs=[],ws=[];let t=0;
+function readGuess(G,p,u){const anyC=TUNE.xCaller&&G.called.some((c,q)=>c&&q!==p&&!G.out[q]);if(!TUNE.xBomb&&!anyC)return guessHands(G,p,u);const gs=[],ws=[];let t=0;
   for(let k=0;k<TUNE.xBombK;k++){const v=u.slice();for(let i=v.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[v[i],v[j]]=[v[j],v[i]];}
     const g=guessHands(G,p,v),w=guessW(G,p,g);gs.push(g);ws.push(w);t+=w;}
   let r=RNG()*t;for(let k=0;k<gs.length;k++){r-=ws[k];if(r<0)return gs[k];}return gs[gs.length-1];}
