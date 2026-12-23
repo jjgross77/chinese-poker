@@ -62,8 +62,8 @@ function describe(c){
 function typeReq(c){ // what kind of hand beats c, for status text
   if(c.bomb)return 'a bigger bomb';
   const t={single:'a higher single',pair:'a higher pair',triple:'a higher three of a kind',fullhouse:'a higher full house',
-    pairs:'higher '+(c.size/2)+' consecutive pairs',triples:'higher '+(c.size/3)+' consecutive triples',
-    fullhouses:'higher '+c.k+' consecutive full houses',straight:'a higher '+c.size+'-card straight'}[c.type];
+    pairs:(c.size/2)+' higher consecutive pairs',triples:(c.size/3)+' higher consecutive triples',
+    fullhouses:c.k+' higher consecutive full houses',straight:'a higher '+c.size+'-card straight'}[c.type];
   return t+' (or a bomb)';}
 
 // ---- generation of plays from a hand ----

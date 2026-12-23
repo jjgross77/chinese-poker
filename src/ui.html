@@ -574,7 +574,7 @@ function render(){
     ch=earlier(t.plays,1)+pileOpen(lastCards(t.last))+lastCards(t.last).map(c=>cardHTML(c,'med')).join('')+'</div><div class="ctitle">'+(o===0?'You go':esc(nm(o))+' goes')+' out with '+esc(describe(t.top).replace(/^./,c=>c.toLowerCase()))+'<small>Hand over</small></div>';}
   else if(G.phase!=='play'){ch='<div class="ctitle">Hand over</div>';}
   else if(G.trick.top){const t=G.trick;ch=earlier(t.plays,1)+pileOpen(lastCards(t.last))+lastCards(t.last).map(c=>cardHTML(c,'med')).join('')+'</div><div class="ctitle">'+esc(describe(t.top))+'<small>played by '+esc(nm(t.last))+'</small></div>'+(t.points?'<span class="chip">'+t.points+' pts on the table</span>':'');}
-  else{ch='<div class="ctitle">'+(G.turn===0?'Your lead':esc(nm(G.turn))+' leads')+(G.firstLead&&G.need3D?'<small>The first play must include the 3♦</small>':G.firstLead&&G.handNo>1?'<small>'+(G.turn===0?'You':esc(nm(G.turn)))+' went out first last hand</small>':G.firstLead?'<small>'+(G.turn===0?'You hold':esc(nm(G.turn))+' holds')+' the 3♦</small>':'<small>Any hand type can start a trick</small>')+'</div>';}
+  else{ch='<div class="ctitle">'+(G.turn===0?'Your lead':esc(nm(G.turn))+' leads')+(G.firstLead&&G.need3D?'<small>'+(narrowUI()?'Must include the 3♦':'The first play must include the 3♦')+'</small>':G.firstLead&&G.handNo>1?'<small>'+(G.turn===0?'You':esc(nm(G.turn)))+' went out first last hand</small>':G.firstLead?'<small>'+(G.turn===0?'You hold':esc(nm(G.turn))+' holds')+' the 3♦</small>':'<small>Any hand type can start a trick</small>')+'</div>';}
   $('center').innerHTML='<div class="trick">'+ch+'</div>';
   if(lastAct&&!lastAct.used&&lastAct.kind==='play'&&!flash)flyIn(lastAct.p);
   // you
@@ -588,10 +588,10 @@ function render(){
   else if(G.out[0])st='You are out '+(G.outOrder.indexOf(0)?'second':'first')+'.';
   else if(flash)st=esc(nm(flash.w))+(flash.w===0?' win':' wins')+' the trick.';
   else if(!my)st=esc(nm(G.turn))+' to play.';
-  else if(!canPlay)st='<b class="nl">No legal play</b> Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.';
-  else if(!cs.length)st=G.trick.top?(narrowUI()?'Beat '+esc(describe(G.trick.top))+' or pass':'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.'):(narrowUI()?'Your lead':'Your lead. Play any hand.')+(G.firstLead&&G.need3D?(narrowUI()?' (include the 3♦)':' It must include the 3♦.'):'');
-  else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb&&!/bomb/i.test(describe(L.combo))?' (a bomb!)':'')+(cs.length===G.hands[0].length?'. <b>Goes out!</b>':'. Ready to play.');cls='ok';}else{st=esc(L.combo&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(L.why);cls='bad';}}
-  const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> card'+(G.hands[0].length===1?'':'s')+' · <b>'+G.captured[0]+'</b> pts'+(narrowUI()?'':' won')+(G.called[0]?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st'+(narrowUI()?'':' · leads next hand')+'</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
+  else if(!canPlay)st='<b class="nl">No legal play</b> '+(narrowUI()?'':'Nothing in your hand beats '+esc(describe(G.trick.top))+'. Press Pass.');
+  else if(!cs.length)st=G.trick.top?(narrowUI()?'Beat '+esc(describe(G.trick.top))+(describe(G.trick.top).length>22?'':' or pass'):'Beat '+esc(describe(G.trick.top))+' with '+esc(typeReq(G.trick.top))+', or pass.'):(narrowUI()?'Your lead':'Your lead. Play any hand.')+(G.firstLead&&G.need3D?(narrowUI()?' (include the 3♦)':' It must include the 3♦.'):'');
+  else{const L=legal(G,0,cs);if(L.ok){st=esc(describe(L.combo))+(L.combo.bomb&&!/bomb/i.test(describe(L.combo))?(narrowUI()?'':' (a bomb!)'):'')+(cs.length===G.hands[0].length?'. <b>Goes out!</b>':narrowUI()?' \u2713':'. Ready to play.');cls='ok';}else{const nu=narrowUI();st=esc(L.combo&&!nu&&L.why!=='Not a valid hand'?describe(L.combo)+': ':'')+esc(nu?L.why.replace(/ \(or a bomb\)/,'').replace('First play must include','Must include'):L.why);cls='bad';}}
+  const mine=' <span class="meta">· <b>'+G.hands[0].length+'</b> card'+(G.hands[0].length===1?'':'s')+' · <b>'+G.captured[0]+'</b> pts'+(narrowUI()?'':' won')+(G.called[0]&&!narrowUI()?' · <span class="badge">Called it</span>':'')+(G.outOrder[0]===0?' · <span class="badge out">Out 1st'+(narrowUI()?'':' · leads next hand')+'</span>':'')+(nxt===0&&!my&&!G.out[0]?' · <b>you\u2019re next</b>':'')+'</span>';
   {const wr=G.capCards[0].length?wonRow(0):'',nu=narrowUI();$('mywon').innerHTML=wr&&!nu?'<span class="meta">Your points</span>'+wr:'';$('mywonT').innerHTML=nu?wr:'';}
   const ma=T.acts[0];
   $('status').className='status '+cls;$('status').innerHTML=st+mine+(ma&&!my?(ma.pass?' <span class="pass">You passed</span>':''):'');
@@ -681,7 +681,7 @@ function setHTML(el,h){if(el._h===h)return;const d=el.querySelector('details'),o
 function callBit(){const r=G.callSimHand===G.handNo?G.callSimRes:null;if(r&&!r.done)return '<span class="est">estimating…</span>';
   const e=(G.eval0&&G.eval0.padj!==undefined?G.eval0:(G.eval0=handEval(G.hands[0],G.turn===0&&G.firstLead))),p=callPct(e);
   const v=callVerdict(p);
-  return '<span class="rec '+v.cls+'">'+v.word+'</span> <span class="lbl">'+p+'% to go out first'+(v.d!==null?' · '+(v.d>=0?'+':'')+v.d.toFixed(1)+'% to win the game':'')+'</span>';}
+  return '<span class="rec '+v.cls+'">'+v.word+'</span> <span class="lbl">'+p+'% to go out first'+(v.d!==null?' · '+(v.d>=0?'+':'')+v.d.toFixed(1)+'% to win'+(narrowUI()?'':' the game'):'')+'</span>';}
 // with the game score in play, judge the call by what it does to your chance of winning the game (from the same playouts)
 function callGame(){const r=G.callSimHand===G.handNo&&G.callSimRes&&G.callSimRes.n>=60?G.callSimRes:null;if(!(r&&r.ga))return null;
   // re-weight the playouts by the chance adjusted for the opponents' strength (the playouts use Sharp opponents)
@@ -779,7 +779,7 @@ function layoutHand(){
   const live=(G.broken||[]).filter(k=>{const h=G.hands[0];if(k[0]==='k'){const r=+k.slice(1);return h.filter(c=>c.r===r).length>=4;}const [su,lo]=k.slice(1).split('-').map(Number);return sfRuns(h).some(x=>x.s===su&&x.lo<=lo&&x.hi>=lo+4);});
   $('bRegroup').hidden=!(S.bombs&&(live.length||G.arranged));
   const alts=S.bombs?B.alts||[]:[];const ba=$('balt');ba.hidden=!alts.length;
-  ba.innerHTML=alts.length?'<span>Overlapping bombs:</span>'+alts.map((a,i)=>'<button data-i="'+i+'" title="Regroup as the '+esc(a.alt)+' instead of the '+esc(a.now)+'">⇄ Use the '+esc(a.alt)+'</button>').join(''):'';
+  ba.innerHTML=alts.length?(narrowUI()?'':'<span>Overlapping bombs:</span>')+alts.map((a,i)=>'<button data-i="'+i+'" title="Regroup as the '+esc(a.alt)+' instead of the '+esc(a.now)+'">⇄ Use the '+esc(a.alt)+'</button>').join(''):'';
   ALTS=alts;}
 function cardEl(c,extra,x,y,z,isBomb){
   return cardHTML(c,(sel.has(c.id)?'sel ':'')+extra).replace('class="card','tabindex="0" role="button" aria-pressed="'+sel.has(c.id)+'" aria-label="'+RN[c.r]+' of '+['spades','hearts','clubs','diamonds'][c.s]+'"'+(isBomb?' data-b="'+isBomb+'"':'')+' style="left:'+x+'px;top:'+y+'px;z-index:'+z+'" class="card');}
@@ -924,8 +924,8 @@ $('bGroup').onclick=()=>{const ids=G.order0.filter(id=>sel.has(id));
   const cb=classify(G.hands[0].filter(c=>sel.has(c.id)));
   G.ugroups=(G.ugroups||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>1);
   if(cb&&cb.bomb&&S.bombs){G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length).concat([ids]);sel.clear();render();
-    $('status').className='status ok';$('status').textContent='That\u2019s a bomb: '+describe(cb)+'. Moved it to your bombs.';return;}if(ids.length>1){G.ugroups.push(ids);const rs=new Set(G.hands[0].filter(c=>sel.has(c.id)).map(c=>'k'+c.r));G.broken=(G.broken||[]).filter(k=>!rs.has(k));G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>=4);}G.order0=G.order0.filter(id=>!sel.has(id)).concat(ids);sel.clear();render();
-  if(ids.length>1&&!cb)toast('Grouped, but those '+ids.length+' cards aren\u2019t a playable hand together.');};
+    $('status').className='status ok';$('status').textContent=narrowUI()?'Moved to your bombs':'That\u2019s a bomb: '+describe(cb)+'. Moved it to your bombs.';return;}if(ids.length>1){G.ugroups.push(ids);const rs=new Set(G.hands[0].filter(c=>sel.has(c.id)).map(c=>'k'+c.r));G.broken=(G.broken||[]).filter(k=>!rs.has(k));G.ubombs=(G.ubombs||[]).map(g=>g.filter(i=>!sel.has(i))).filter(g=>g.length>=4);}G.order0=G.order0.filter(id=>!sel.has(id)).concat(ids);sel.clear();render();
+  if(ids.length>1&&!cb)toast(narrowUI()?'Grouped, but not a playable hand':'Grouped, but those '+ids.length+' cards aren\u2019t a playable hand together.');};
 function arrangeBy(plays,msg){const hand=G.hands[0];
   const rankT={straight:0,pairs:1,triples:2,fullhouses:3,fullhouse:4,triple:5,pair:6,single:7,bomb:8,sflush:8};
   plays.sort((a,b)=>rankT[a.combo.type]-rankT[b.combo.type]||a.combo.top-b.combo.top);
@@ -944,7 +944,7 @@ $('bArrange').onclick=()=>{if(busy)return;
   think(()=>arrangeSearch(G,0),2500,X=>{const r=X.ranked();let plays,msg,det='';
     if(!r.length){plays=planToPlays(G.hands[0],makePlan(G.hands[0]),false);msg='Arranged into '+plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'')+'.';}
     else{const b=r[0];plays=b.plays;const n=plays.filter(x=>!x.combo.bomb).length+' plays'+(plays.some(x=>x.combo.bomb)?' plus bombs':'');
-      msg=r.length>1?'Arranged: <b>'+esc(b.name)+'</b> (best of '+r.length+' groupings).':'Arranged into '+n+'.';
+      msg=r.length>1?'Arranged: <b>'+esc(b.name)+'</b>'+(narrowUI()?'':' (best of '+r.length+' groupings).'):'Arranged into '+n+'.';
       det=n+'.'+(r.length>1?' Average score this hand over '+X.done+' guessed deals: '+r.map(x=>esc(x.name)+' '+(x.avg>=0?'+':'')+x.avg.toFixed(0)).join(' · ')+'.':' No other grouping was worth comparing.');}
     G.arrDet=det;arrangeBy(plays,msg);},()=>G.hands[0].map(c=>c.id).join());};
 let ALTS=[];
@@ -987,7 +987,7 @@ $('bHint').onclick=()=>{if(busy||G.turn!==0||G.phase!=='play'||hintPend===hintKe
     if(C)det+=' Expert then re-checked '+esc(pname(C.cands[1]))+' against Sharp\u2019s '+esc(pname(C.cands[0]))+' on '+C.done+' fresh deals: '+gapTxt(C)+', '+(best===C.cands[1]?'so it switched':'not clearly better, so it kept Sharp\u2019s play')+'.';
     // only change the selection if you haven't changed it yourself while the hint was thinking
     const untouched=selSig()===sel0,shown=untouched?selectPlay(best):(best?alignToMine(best):null);G.hintBest=best;
-    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· '+(GAx?'+'+Math.max(0.1,(wp(C,1)-wp(C,0))*100).toFixed(1)+'% chance to win the game vs ':'about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than ')+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):'passing (Sharp\u2019s choice)')+'</span>';
+    let note='';if(C&&best===C.cands[1])note=' <span class="lbl">· '+(GAx?'+'+Math.max(0.1,(wp(C,1)-wp(C,0))*100).toFixed(1)+(narrowUI()?'% to win vs ':'% chance to win the game vs '):'about '+Math.max(1,Math.round(v(C,1)-v(C,0)))+' points better than ')+(C.cands[0]?'Sharp\u2019s '+esc(pname(C.cands[0])):(narrowUI()?'passing':'passing (Sharp\u2019s choice)'))+'</span>';
     const html='<b>Hint:</b> '+esc(cap(pname(shown||best)))+note+(untouched?'':'<button class="use" id="huse">Select it</button>');
     hintPend=null;G.hintUI={key:k0,html,det};render();},f=>setTimeout(f,0));};
 $('center').addEventListener('click',e=>{const b=e.target.closest('.more');if(b){prevOpen=prevOpen===+b.dataset.id?null:+b.dataset.id;render();$('center').scrollTop=0;}});
