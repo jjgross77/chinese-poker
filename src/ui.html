@@ -521,14 +521,14 @@ function myGroupPlays(G){const hand=G.hands[0],byId={};for(const c of hand)byId[
   return out;}
 function expertPick(G,p,budget,maxDeals,alive,done,later){
   let only=null;if(p===0){const base=expertCands(G,0),key=cs=>cs?cs.map(c=>c.id).sort((a,b)=>a-b).join(','):'pass',have=new Set(base.cands.map(key));
-    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));if(extra.length)only={cands:base.cands.concat(extra),sharp:base.sharp};}
+    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));only={cands:base.cands.concat(extra),sharp:base.sharp,human:true};} // hints use a person's memory, not a perfect one
   const X=expertSearch(G,p,only),t0=performance.now();let C=null,t1=0;
   const go=()=>{if(!alive())return;
     if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
-      const b=X.best(p!==0);if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
-      C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp});t1=performance.now();later(go);return;}
+      const b=p===0?hintPick(G,0,X):X.best(true);if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
+      C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp,human:p===0});t1=performance.now();later(go);return;}
     C.step(1);if(C.done<maxDeals*2&&performance.now()-t1<budget*0.5){later(go);return;}
-    done({best:C.best(p!==0),X,C});};
+    done({best:p===0?hintPick(G,0,C):C.best(true),X,C});};
   later(go);}
 function finishBot(p,a){
   if(a.call)doCall(G,p);

@@ -768,6 +768,7 @@ function botLead(G,p,level){
     let s=c.top/12-W.lSize*(c.size-1)+ptsOf(x.cards)*W.lPts;
     if(x.th.wp>0.97)s+=W.lBoss;if(c.bomb)s+=3;
     if(c.size===minO)s+=W.lEq*(1-x.th.wp); // someone could go out over it
+    if(TUNE.leadExit&&!c.bomb&&c.size>=TUNE.leadExitMin&&plays.length>1&&x.th.wp<=0.97)for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q]&&visCount(G,p,q)===c.size)s+=TUNE.leadExit; // last cards are usually one play: don't lead their exact size
     if(minO<=2&&c.type==='single'&&x.th.wp<0.9)s+=W.lSingle*(1-c.top/12);
     // shape: an opponent with k cards can't answer a lead bigger than k (except with a bomb, which needs 4+ cards)
     for(let q=0;q<G.n;q++){if(q===p||G.out[q])continue;const k=visCount(G,p,q);if(k>5)continue;
@@ -781,7 +782,7 @@ function botLead(G,p,level){
     s+=jit();if(s<bs){bs=s;best=x;}}
   return best.cards;}
 // game-level context: how much racing to go out matters vs. trick points, and who to watch on the scoreboard
-const TUNE={waitCaller:1,waitPts:0,xCaller:false,xCallerMin:0.52,xCallerMiss:0.08,xBomb:false,xBombW:[1.57,3.58,3.5],xBombP:0.64,xBombPts:40,xBombK:16,cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:false,gaCall:true,gaMargin:0.03,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
+const TUNE={goDeny:true,hintWin:0.03,hintPts:6,leadExit:0,leadExitMin:2,stopCaller:0,stopN:6,waitCaller:1,waitPts:0,xCaller:false,xCallerMin:0.52,xCallerMiss:0.08,xBomb:false,xBombW:[1.57,3.58,3.5],xBombP:0.64,xBombPts:40,xBombK:16,cpW:0,chainHold:true,last2:true,runSafe:1,runSafeN:2,goOutPts:20,xSpread:true,xMix:0,xMixP:0.35,xCallShift:-0.3,xCallK:0,xCoh:10,goOutN:10,dfsFHs:true,gameAware:true,gaDeny:true,gaCall:true,gaMargin:0.08,gaLate:0.8,gaK:900,gaFirst:100,gaOther:40,runNoPen:true,vsCall:0.17,lowStr:0,lowStrMin:12,lDup:0.5,kick2:2,dfsFH:true,strF:0,keep4:1,keep4NoBomb:true,keep4Min:8,keep4From:7,noise:0.1,xConfirm:true,fhsTop:11,fhBreak:true,passBomb:0.5,xSE:1.5,xTie:1.0,balance:0,deny:true,callModel:2,fuzzy:true,bombRun:1.5,bombUrg:4,xDeals:24,xLead:10,seat:0,infer:0,freeLead:true,duelBomb:0,hyper:true,twoCost:0,medMix:0.2,evalCall:true,callP:0.52,callerBlock:0,waitBomb:false,waitDanger:5,waitMin:10,pairMul:1,split2:false,two1:0.3,looseRule:true,race:1.15,pile:68.181,duelDiv:40,duelPts:2.5,threat:200,block:0.4,callBehind:0.8,callAhead:0.3};
 // Holding back from 1-3 cards (no bomb possible, and it signals you're close) only pays while nobody else is near out
 function k4ok(G,p,left){let m=99;for(let q=0;q<G.n;q++)if(q!==p&&!G.out[q])m=Math.min(m,visCount(G,p,q));if(m<(TUNE.keep4Min||0))return false;
   if(TUNE.keep4Left&&left>TUNE.keep4Left)return false;
@@ -881,6 +882,7 @@ function botFollow(G,p,level){
     if(rp.length===1&&wp>0.9)v+=W.endB;
     if(G.called.some((c,q)=>c&&q!==p&&!G.out[q]))v+=0.15*wp;
     if(TUNE.waitCaller&&x.combo.bomb&&rest.length&&table>=TUNE.waitPts){const nx=nextActive(G,p);if(nx!==G.trick.last&&nx!==p&&G.called[nx])v-=TUNE.waitCaller;} // a caller acts next: let them spend a bomb first
+    if(TUNE.stopCaller&&x.combo.bomb&&G.called[G.trick.last]&&!G.out[G.trick.last]&&visCount(G,p,G.trick.last)<=TUNE.stopN)v+=TUNE.stopCaller*wp; // a caller about to go out: spend a bomb to stop them
     if(TUNE.callerBlock&&G.called[G.trick.last]&&G.trick.last!==p&&!G.out[G.trick.last])v+=TUNE.callerBlock*wp; // stop a caller winning the lead
     if(TUNE.debug)console.log('   cand',x.cards.map(c=>RN[c.r]).join(''),'v',v.toFixed(3),'progress',progress.toFixed(3),'wp',wp.toFixed(2),'restCost',rp.cost.toFixed(2),'base',base.toFixed(2));
     if(TUNE.keep4&&hand.length>=4&&rest.length>=1&&rest.length<=3&&k4ok(G,p,rest.length))v-=TUNE.keep4*W.tempo*C.RM;
@@ -910,7 +912,7 @@ function botCall(G,p,level){
     return p0-TUNE.vsCall*callers>=need;}
   if(TUNE.looseRule){const ok=pl.cost<thr+1+(thr-G.callThreshold)&&(loose===0||(leading&&loose<=1));return ok;}
   return pl.cost-lead<thr;}
-function goOutNow(G,p){if(!TUNE.goOutN)return null;const h=G.hands[p],minO=Math.min(...[0,1,2].filter(q=>q!==p&&!G.out[q]).map(q=>G.hands[q].length));
+function goOutNow(G,p){if(!TUNE.goOutN||(TUNE.goDeny&&denyWin(G,p)))return null;const h=G.hands[p],minO=Math.min(...[0,1,2].filter(q=>q!==p&&!G.out[q]).map(q=>G.hands[q].length));
   if(minO>TUNE.goOutN&&!(G.trick.top&&G.trick.points>=TUNE.goOutPts))return null;const k=classify(h);return k&&(!G.trick.top||beats(k,G.trick.top))&&!(G.need3D&&!h.some(c=>c.r===0&&c.s===3))?h.slice():null;}
 function botAct(G,p){const lv=G.levels[p];
   const call=!G.hasPlayed[p]&&!(G.hasPassed&&G.hasPassed[p])&&!G.called[p]&&botCall(G,p,lv);
@@ -1002,12 +1004,13 @@ function guessHands(G,p,u){
 function expertSearch0(G,p,only){const G0=G;
   const {cands,sharp}=only||expertCands(G,p);G=cloneG(G);const GA=gameOn(G);const S={cands,sharp,GA,pts:cands.map(()=>0),wp:cands.map(()=>0),tot:cands.map(()=>0),n:cands.map(()=>0),done:0,last:cands.map(()=>0),dsum:cands.map(()=>0),dsq:cands.map(()=>0)};
   const si0=cands.findIndex(c=>c===sharp||(c===null&&sharp===null));
-  const mine=new Set(G.hands[p].map(c=>c.id));const unseen=G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]);
+  const mine=new Set(G.hands[p].map(c=>c.id));const human=!!(only&&only.human);const unseen=human?unseenFor(G0,p):G.deck.filter(c=>!mine.has(c.id)&&!G.playedIds[c.id]); // hints: only what a person would remember
   S.step=k=>{if(cands.length<2)return;
     for(let it=0;it<k;it++){ // one guessed deal, every candidate played out on it (same deal for all = fairer comparison)
       const u=unseen.slice();for(let i=u.length-1;i>0;i--){const j=Math.floor(RNG()*(i+1));[u[i],u[j]]=[u[j],u[i]];}
       const guess=readGuess(G0,p,u);
       cands.forEach((cs,ci)=>{const H=cloneG(G);H.hands=guess.map(h=>h.slice());
+        if(human){H.memory='human';for(const h of H.hands)for(const c of h)delete H.playedIds[c.id];}
         if(cs)doPlay(H,p,cs);else doPass(H,p);let guard=0;
         while(H.phase==='play'&&guard++<400){const q=H.turn,a=botAct(H,q);if(a.call)doCall(H,q);if(a.cards)doPlay(H,q,a.cards);else doPass(H,q);}
         const r=H.result?H.result.rows[p]:null;let v=(r?r.total:0)+(H.result&&H.result.first===p?TUNE.xLead:0);
@@ -1026,6 +1029,20 @@ function expertSearch0(G,p,only){const G0=G;
       if(alt.length)return cands[alt[Math.floor(Math.random()*alt.length)]];} /* own random stream, so paired tests stay paired */
     return cands[pick];};
   return S;}
+// Does playing cs tear up something the hand is built around (a bomb, a straight, a chain)? Splitting 2s or swapping a full house's cards is normal.
+function breaksUp(hand,cs,strict){if(!cs||cs.length===hand.length)return false;const ids=new Set(cs.map(c=>c.id)),pool=hand.filter(c=>!ids.has(c.id));
+  // the groups not fully played must all still fit in what's left (straight flushes claim their cards first)
+  const plays=planToPlays(hand,makePlan(hand),false).filter(x=>x.cards.some(c=>!ids.has(c.id))).sort((a,b)=>(b.combo.type==='sflush')-(a.combo.type==='sflush'));
+  const same=x=>cs.length===x.cards.length&&classify(cs)?.type===x.combo.type&&classify(cs).top===x.combo.top; // an equal group played with other suits
+  const done=plays.findIndex(same);if(done>=0)plays.splice(done,1);
+  for(const x of plays){const t=x.combo.type;if(x.cards.length<4||(t==='fullhouse'&&!strict)||(t==='bomb'&&x.combo.top===12))continue;
+    for(const c of x.cards){const k=pool.findIndex(d=>d.r===c.r&&(t!=='sflush'||d.s===c.s));if(k<0)return true;pool.splice(k,1);}}
+  return false;}
+// Hints favour the play a person would make: one that tears up the hand must clearly beat the best play that doesn't,
+// and one that splits any planned group must clearly beat Sharp's natural choice.
+function hintPick(G,p,S){let b=S.best();if(!S.cands.length)return b;const v=i=>S.tot[i]/Math.max(1,S.n[i]),m=S.GA?TUNE.hintWin*TUNE.gaK:TUNE.hintPts,hand=G.hands[p];
+  if(b&&breaksUp(hand,b)){let k=-1;S.cands.forEach((c,i)=>{if(!breaksUp(hand,c)&&(k<0||v(i)>v(k)))k=i;});if(k>=0&&v(S.cands.indexOf(b))-v(k)<m)b=S.cands[k];}
+  const si=S.sharpIdx;if(si>=0&&b!==S.cands[si]&&breaksUp(hand,b,true)&&v(S.cands.indexOf(b))-v(si)<m)return S.cands[si];return b;}
 // Expert arrangement: several different groupings, each played out (sticking to it) over guessed deals.
 const ARR_VARIANTS=[['standard grouping',{},{}],['2s kept as singles',{split2:true,two1:0.02},{}],['pairs favoured',{pairMul:0.5},{}],
   ['straights favoured',{},{seqB:0.35}],['bombs broken into runs',{},{bomb:0.6}],['no full houses',{noFH:true},{}],['bigger bombs kept',{bombBig:0.6},{}],['bombs kept whole',{},{bomb:-1.6}],['bombs kept whole, 2s as singles',{split2:true,two1:0.02},{bomb:-1.6}],['full houses formed last',{dfsFH:false},{}]];
@@ -1115,7 +1132,7 @@ function endHand(G){
   G.phase=G.scores.some(s=>s>=G.target)?'over':'handover';
   G.log.push({t:'end'});return {ev:'end'};}
 
-if(typeof module!=='undefined')module.exports={bombStats,readGuess,TW2,HE,heKind,botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
+if(typeof module!=='undefined')module.exports={hintPick,breaksUp,unseenFor,bombStats,readGuess,TW2,HE,heKind,botCall,oppShift,adjCallP,coherentHand,guessHands,winP,cloneG,expertCands,ptAdj,PTQ,denyWin,callSim,callChance,arrangeSearch,planVariants,expertSearch,planToPlays,heScore,heCallP,W,TUNE,unseenFor,countsOf,RN,SUIT,RED,ptsR,ptsOf,makeDeck,classify,beats,describe,genBeats,makePlan,planCost,
   newGame,dealHand,legal,doCall,doPlay,doPass,botAct,hintFor,is3D,setRNG:f=>{RNG=f;},
   get MEMO(){return MEMO;}};
 
@@ -1182,14 +1199,14 @@ function myGroupPlays(G){const hand=G.hands[0],byId={};for(const c of hand)byId[
   return out;}
 function expertPick(G,p,budget,maxDeals,alive,done,later){
   let only=null;if(p===0){const base=expertCands(G,0),key=cs=>cs?cs.map(c=>c.id).sort((a,b)=>a-b).join(','):'pass',have=new Set(base.cands.map(key));
-    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));if(extra.length)only={cands:base.cands.concat(extra),sharp:base.sharp};}
+    const extra=myGroupPlays(G).filter(cs=>!have.has(key(cs)));only={cands:base.cands.concat(extra),sharp:base.sharp,human:true};} // hints use a person's memory, not a perfect one
   const X=expertSearch(G,p,only),t0=performance.now();let C=null,t1=0;
   const go=()=>{if(!alive())return;
     if(!C){X.step(1);if(X.done<maxDeals&&performance.now()-t0<budget*0.6){later(go);return;}
-      const b=X.best(p!==0);if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
-      C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp});t1=performance.now();later(go);return;}
+      const b=p===0?hintPick(G,0,X):X.best(true);if(b===X.sharp||X.cands.length<2){done({best:b,X,C:null});return;}
+      C=expertSearch(G,p,{cands:[X.sharp,b],sharp:X.sharp,human:p===0});t1=performance.now();later(go);return;}
     C.step(1);if(C.done<maxDeals*2&&performance.now()-t1<budget*0.5){later(go);return;}
-    done({best:C.best(p!==0),X,C});};
+    done({best:p===0?hintPick(G,0,C):C.best(true),X,C});};
   later(go);}
 function finishBot(p,a){
   if(a.call)doCall(G,p);
